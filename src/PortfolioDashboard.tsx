@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import DashboardView from './components/DashboardView';
 import ModuleSoon from './components/ModuleSoon';
 import Particles from './components/Particles';
+import { DashboardSkeleton, ExecutionSkeleton } from './components/Skeleton';
 import Sidebar, { ModuleId, MODULES } from './components/Sidebar';
 import Topbar from './components/Topbar';
 import { buildPortfolio, PERIOD_LABEL, Period } from './data/portfolio';
@@ -58,7 +59,7 @@ const PortfolioDashboard: React.FC = () => {
         <Topbar tools={module === 'dashboard'} source={source} search={search} onSearch={setSearch} period={period} onPeriod={setPeriod} onMenu={() => setMenu(true)} />
         <main id="main" tabIndex={-1} className="content">
           {module === 'execution' ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<ExecutionSkeleton />}>
               <ExecutionView />
             </Suspense>
           ) : (
@@ -89,9 +90,7 @@ const PortfolioDashboard: React.FC = () => {
               ) : data ? (
                 <DashboardView key={data.mock ? 'mock' : 'real'} data={data} period={period} search={search} />
               ) : (
-                <div className="soon" role="status">
-                  <p>Lendo a conta na Binance…</p>
-                </div>
+                <DashboardSkeleton />
               )}
             </>
           )}

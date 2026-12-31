@@ -4,8 +4,8 @@ import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, r
 import KpiCard from '../KpiCard';
 import { Mocked } from '../MockTag';
 import Panel from '../Panel';
+import { BookSkeleton, ExecutionSkeleton, RowsSkeleton } from '../Skeleton';
 import LiveChart, { ChartHandle } from './LiveChart';
-import '../../styles/execution.css';
 
 const num = (v: number, d = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const signed = (v: number, d = 2) => `${v > 0 ? '+' : ''}${num(v, d)}`.replace(/^-(0(,0+)?)$/, '$1');
@@ -36,7 +36,7 @@ const useNow = () => {
 
 /* ---------- order book ---------- */
 const Book: React.FC<{ market: Market | null; orders: Order[] }> = ({ market, orders }) => {
-  if (!market?.bids.length || !market.asks.length) return <p className="wait">Esperando o livro de ofertas…</p>;
+  if (!market?.bids.length || !market.asks.length) return <BookSkeleton />;
   const mine = new Set(orders.map((o) => `${o.side}${o.price}`));
   const depth = (rows: Level[]) => {
     let sum = 0;
@@ -119,7 +119,10 @@ const Table: React.FC<TableProps> = ({ label, head, empty, children, older }) =>
           ) : older.done && !hidden ? (
             'Fim do histórico'
           ) : (
-            'Carregando…'
+            <>
+              <span className="sr">Carregando</span>
+              <RowsSkeleton rows={count ? 3 : 8} cols={head.length} />
+            </>
           )}
         </div>
       )}
@@ -371,7 +374,7 @@ const ExecutionView: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle>(null);
   const [asking, setAsking] = useState(false);
-  const { snap, past, error, discard, retry } = useExecution();
+  const { snap, via, past, error, discard, retry } = useExecution();
   const orders = useHistory('orders', snap?.orders);
   const trades = useHistory('trades', snap?.trades);
   const now = useNow();
@@ -386,8 +389,9 @@ const ExecutionView: React.FC = () => {
   );
   useReveal(root, !!snap);
 
+  if ((!snap || !e) && !error) return <ExecutionSkeleton />;
   if (!snap || !e) {
-    const [title, text] = error ? problem(error) : ['', ''];
+    const [title, text] = problem(error!);
     return (
       <>
         <header className="page-head">
@@ -395,17 +399,11 @@ const ExecutionView: React.FC = () => {
           <h1>Execução</h1>
         </header>
         <div className="soon live-empty" role="status">
-          {error ? (
-            <>
-              <h2>{title}</h2>
-              <p>{text}</p>
-              <button type="button" className="btn" onClick={retry}>
-                Tentar agora
-              </button>
-            </>
-          ) : (
-            <p>Lendo a conta na Binance…</p>
-          )}
+          <h2>{title}</h2>
+          <p>{text}</p>
+          <button type="button" className="btn" onClick={retry}>
+            Tentar agora
+          </button>
         </div>
       </>
     );
@@ -415,7 +413,8 @@ const ExecutionView: React.FC = () => {
   const r = result(e.initial, { base: held(snap.balance.base), quote: held(snap.balance.quote), price });
   const moved = (price / e.initial.price - 1) * 100;
   const age = now - snap.at;
-  const status = error ? 'down' : age > 20000 || !market?.live ? 'late' : 'up';
+  const status = error ? 'down' : (via === 'poll' && age > 20000) || (market && !market.live) ? 'late' : 'up';
+  const polled = [via === 'poll' && 'conta', market?.via === 'poll' && 'mercado'].filter(Boolean).join(' e ');
 
   return (
     <Mocked.Provider value={snap.demo}>
@@ -459,6 +458,9 @@ const ExecutionView: React.FC = () => {
         <span className={`state ${status}`}>
           <i />
           {{ up: 'Ao vivo', late: 'Atrasado', down: 'Sem conexão' }[status]}
+        </span>
+        <span className={`via ${polled ? 'poll' : ''}`} title={polled ? `Sem WebSocket para ${polled}: consulta a cada 5 segundos` : 'Cada mudança chega na hora'}>
+          {polled ? 'Consulta a cada 5 s' : 'WebSocket'}
         </span>
         <b className="ticker-price">{num(price)}</b>
         {!!market?.last && (

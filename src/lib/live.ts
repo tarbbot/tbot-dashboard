@@ -1,6 +1,7 @@
-// The execution page's data. The account comes from our API (/api/live, behind the login); price, order book and
-// candles come straight from Binance's public streams, which need no key.
+// The execution page's data. The account comes from our stream or our API (/api/live, behind the login; see follow.ts);
+// price, order book and candles come straight from Binance's public streams, which need no key.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { follow, Following, Via } from './follow';
 
 export type Side = 'buy' | 'sell';
 export interface Order {
@@ -106,14 +107,14 @@ export const api = async <T,>(path: string, body?: unknown): Promise<T> => {
 };
 
 const POLL = 5000;
-const MAX_WAIT = 60000;
 
 export const useExecution = () => {
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [via, setVia] = useState<Via>('socket');
   const [past, setPast] = useState<Experiment[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const newest = useRef(0);
-  const again = useRef<() => void>(() => undefined);
+  const line = useRef<Following | null>(null);
 
   const accept = useCallback((s: Snapshot) => {
     // an answer from before a discard can still arrive after it
@@ -124,35 +125,18 @@ export const useExecution = () => {
   }, []);
 
   useEffect(() => {
-    let timer = 0;
-    let fails = 0;
-    let busy = false;
-    let stopped = false;
-    const run = async () => {
-      if (busy || stopped) return;
-      busy = true;
-      window.clearTimeout(timer);
-      try {
-        const s = await api<Snapshot>('execution');
-        if (!stopped) accept(s);
-        fails = 0;
-      } catch (e) {
-        fails++;
-        if (!stopped) setError(e instanceof ApiError ? e : new ApiError(0, 'unreachable'));
-      }
-      busy = false;
-      // nobody is looking at a hidden tab: it catches up when it comes back
-      if (!stopped && !document.hidden) timer = window.setTimeout(run, Math.min(MAX_WAIT, POLL * 2 ** Math.max(0, fails - 1)));
-    };
-    const onShow = () => !document.hidden && run();
-    again.current = run;
-    document.addEventListener('visibilitychange', onShow);
-    run();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onShow);
-    };
+    const l = follow<Snapshot>({
+      topic: 'execution',
+      path: 'execution',
+      every: POLL,
+      onData: (s, how) => {
+        accept(s);
+        setVia(how);
+      },
+      onError: setError,
+    });
+    line.current = l;
+    return l.stop;
   }, [accept]);
 
   const number = snap?.experiment.number;
@@ -171,15 +155,16 @@ export const useExecution = () => {
     async (n: number) => {
       try {
         accept(await api<Snapshot>('experiments', { discard: n }));
+        line.current?.refresh();
       } catch (e) {
-        if (e instanceof ApiError && e.status === 409) again.current();
+        if (e instanceof ApiError && e.status === 409) line.current?.retry();
         throw e;
       }
     },
     [accept]
   );
 
-  return { snap, past, error, discard, retry: () => again.current() };
+  return { snap, via, past, error, discard, retry: () => line.current?.retry() };
 };
 
 interface Row {
@@ -263,6 +248,7 @@ export interface Candle {
 export type Level = [price: number, amount: number];
 export interface Market {
   live: boolean;
+  via: Via;
   last: number;
   change: number; // % in 24h
   high: number;
@@ -299,7 +285,7 @@ export const useMarket = (
     const rest = testnet ? 'https://testnet.binance.vision' : 'https://data-api.binance.vision';
     const stream = testnet ? 'wss://stream.testnet.binance.vision' : 'wss://data-stream.binance.vision';
     const s = symbol.toLowerCase();
-    const next: Market = { live: false, last: 0, change: 0, high: 0, low: 0, volume: 0, bids: [], asks: [] };
+    const next: Market = { live: false, via: 'socket', last: 0, change: 0, high: 0, low: 0, volume: 0, bids: [], asks: [] };
     let stopped = false;
     let dirty = false;
     let loaded = false;
@@ -307,23 +293,53 @@ export const useMarket = (
     let retry = 0;
     let ws: WebSocket;
 
-    const candles = async () => {
-      const res = await fetch(`${rest}/api/v3/klines?symbol=${symbol}&interval=${frame}&limit=${CANDLES}`);
+    const fetchCandles = async (limit: number): Promise<Candle[]> => {
+      const res = await fetch(`${rest}/api/v3/klines?symbol=${symbol}&interval=${frame}&limit=${limit}`);
       if (!res.ok) throw new Error(String(res.status));
       const rows: (string | number)[][] = await res.json();
+      return rows.map((r) => ({ time: Number(r[0]) / 1000, open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4]), volume: Number(r[5]) }));
+    };
+    const candles = async () => {
+      const all = await fetchCandles(CANDLES);
       if (stopped) return;
-      handlers.current.onCandles(rows.map((r) => ({ time: Number(r[0]) / 1000, open: Number(r[1]), high: Number(r[2]), low: Number(r[3]), close: Number(r[4]), volume: Number(r[5]) })));
+      handlers.current.onCandles(all);
       loaded = true;
     };
-    // the stream only speaks when something trades, which on the testnet can take a while
-    const today = async () => {
+    const ticker = async () => {
       const res = await fetch(`${rest}/api/v3/ticker/24hr?symbol=${symbol}`);
+      if (!res.ok) throw new Error(String(res.status));
       const d = await res.json();
-      if (!res.ok || next.last) return;
-      Object.assign(next, { last: Number(d.lastPrice), change: Number(d.priceChangePercent), high: Number(d.highPrice), low: Number(d.lowPrice), volume: Number(d.volume) });
-      dirty = true;
+      return { last: Number(d.lastPrice), change: Number(d.priceChangePercent), high: Number(d.highPrice), low: Number(d.lowPrice), volume: Number(d.volume) };
     };
-    today().catch(() => undefined);
+    // the stream only speaks when something trades, which on the testnet can take a while
+    ticker().then(
+      (t) => {
+        if (next.last) return;
+        Object.assign(next, t);
+        dirty = true;
+      },
+      () => undefined
+    );
+    // the same data by request, while the stream is out
+    let asking = 0;
+    const ask = async () => {
+      window.clearTimeout(asking);
+      try {
+        if (!document.hidden) {
+          const [t, book] = await Promise.all([ticker(), fetch(`${rest}/api/v3/depth?symbol=${symbol}&limit=20`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))]);
+          // all of them only once: drawing the chart again would undo where it was scrolled to
+          if (loaded) (await fetchCandles(2)).forEach((c) => !stopped && handlers.current.onCandle(c));
+          else await candles();
+          if (stopped || (next.live && next.via === 'socket')) return;
+          Object.assign(next, t, { bids: levels(book.bids), asks: levels(book.asks), live: true, via: 'poll' });
+          dirty = true;
+        }
+      } catch {
+        if (next.via === 'poll') next.live = false;
+        dirty = true;
+      }
+      if (!stopped && !(next.live && next.via === 'socket')) asking = window.setTimeout(ask, POLL);
+    };
     const connect = () => {
       // again after each reconnection, to fill what was missed; without them the chart still draws from here on
       loaded = false;
@@ -333,6 +349,8 @@ export const useMarket = (
         const { stream: name, data } = JSON.parse(m.data);
         fails = 0;
         next.live = true;
+        next.via = 'socket';
+        window.clearTimeout(asking);
         if (name.endsWith('@ticker')) Object.assign(next, { last: Number(data.c), change: Number(data.P), high: Number(data.h), low: Number(data.l), volume: Number(data.v) });
         else if (name.endsWith('@depth20')) Object.assign(next, { bids: levels(data.bids), asks: levels(data.asks) });
         else if (loaded) handlers.current.onCandle({ time: data.k.t / 1000, open: Number(data.k.o), high: Number(data.k.h), low: Number(data.k.l), close: Number(data.k.c), volume: Number(data.k.v) });
@@ -340,8 +358,11 @@ export const useMarket = (
       };
       ws.onclose = () => {
         if (stopped) return;
-        next.live = false;
-        dirty = true;
+        if (next.via === 'socket') {
+          next.live = false;
+          dirty = true;
+          ask();
+        }
         retry = window.setTimeout(connect, Math.min(30000, 1000 * 2 ** fails++));
       };
     };
@@ -355,9 +376,44 @@ export const useMarket = (
       stopped = true;
       window.clearInterval(flush);
       window.clearTimeout(retry);
+      window.clearTimeout(asking);
       ws.close();
     };
   }, [symbol, testnet, frame]);
 
   return market;
+};
+
+/** The last price of a symbol as it changes, at most once every two seconds; null while there is none. */
+export const usePrice = (symbol: string | undefined, testnet: boolean): number | null => {
+  const [price, setPrice] = useState<number | null>(null);
+  useEffect(() => {
+    if (!symbol) return;
+    let stopped = false;
+    let last = 0;
+    let fails = 0;
+    let retry = 0;
+    let ws: WebSocket;
+    const connect = () => {
+      ws = new WebSocket(`${testnet ? 'wss://stream.testnet.binance.vision' : 'wss://data-stream.binance.vision'}/ws/${symbol.toLowerCase()}@miniTicker`);
+      ws.onmessage = (m) => {
+        last = Number(JSON.parse(m.data).c);
+        fails = 0;
+      };
+      ws.onclose = () => {
+        last = 0;
+        if (!stopped) retry = window.setTimeout(connect, Math.min(30000, 1000 * 2 ** fails++));
+      };
+    };
+    connect();
+    // without the stream it is null, and the price of the last reading is used
+    const flush = window.setInterval(() => !document.hidden && setPrice(last || null), 2000);
+    return () => {
+      stopped = true;
+      window.clearInterval(flush);
+      window.clearTimeout(retry);
+      ws.close();
+    };
+  }, [symbol, testnet]);
+  return price;
 };

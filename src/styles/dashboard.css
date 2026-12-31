@@ -136,6 +136,28 @@
 .kpi-label, .panel-head h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; }
 .mock-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 7px 3px 6px; border: 1px dashed rgba(226, 168, 62, 0.55); border-radius: 3px; background: rgba(226, 168, 62, 0.1); color: #e6b355; font: 500 11px/1 var(--mono); letter-spacing: 0; white-space: nowrap; }
 
+/* ---------- while the data is on the way ---------- */
+.skeleton-body { display: grid; gap: 12px; min-width: 0; }
+.skeleton .rv { opacity: 1; transform: none; transition: none; }
+.skeleton .panel-head h2 { color: var(--mute); }
+.bone { display: block; max-width: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--line) 25%, var(--line2) 50%, var(--line) 75%) 0 0 / 300% 100%; animation: shimmer 1.6s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+.bone-value { margin: 16px 0 14px; }
+.bone-lines p, .bone-rows p { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.bone-lines p { padding: 11px 0; }
+.bone-lines p + p { border-top: 1px solid var(--line); }
+.bone-rows { width: 100%; }
+.bone-rows p { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 28px; }
+.bone-rows .bone { justify-self: end; }
+.bone-rows .bone:first-child { justify-self: start; }
+.bone-chart { position: relative; overflow: hidden; }
+.bone-chart svg { display: block; width: 100%; height: 100%; }
+.bone-chart path { fill: var(--line); animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: 0.5; } to { opacity: 1; } }
+.bone-bars { display: flex; align-items: flex-end; justify-content: space-around; height: 100%; }
+.bone-bars .bone { width: 26px !important; }
+.bone-ring { width: 100%; aspect-ratio: 1; border-radius: 50%; -webkit-mask: radial-gradient(closest-side, transparent 62%, #000 63%); mask: radial-gradient(closest-side, transparent 62%, #000 63%); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1320px) { .demo-chip, .user-txt { display: none; } }
 @media (max-width: 1180px) {
@@ -185,5 +207,6 @@
   .strip.small .kpi + .kpi { border-left: 0; border-top: 1px solid var(--line); }
   .strip.small .kpi-value { grid-area: 1 / 2 / 3 / 3; align-self: center; margin: 0; }
   .strip.small .kpi-sub { margin: 0; }
+  .strip.small .bone-value { grid-area: 1 / 2 / 3 / 3; align-self: center; width: 96px !important; margin: 0; }
 }
 @media (pointer: coarse) { .panel-toggle { height: 40px; } }
