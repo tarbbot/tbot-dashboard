@@ -16,7 +16,7 @@ Dashboard interativo e moderno para visualização de portfólio de investimento
 
 - React 18
 - TypeScript 5.3
-- Recharts (biblioteca de gráficos)
+- Gráficos próprios em SVG e CSS (`src/components/charts`), sem biblioteca externa
 - React Scripts
 
 ## 🛠️ Instalação
@@ -242,3 +242,13 @@ O dashboard só é servido a quem entrou em https://znit.io. A verificação rod
 - Variável `SESSION_SECRET` no Netlify, com o mesmo valor do site da landing. Sem ela, ninguém entra.
 - `/logout` encerra a sessão nos dois sites.
 - Testes: `npm run test:gate`. Em `npm start` não há verificação.
+
+## Execução ao vivo
+
+A página **Execução** mostra o que o robô está fazendo na Binance, como o `tbot-testnet-dashboard`, e permite descartar o experimento atual e abrir outro. Preço, livro e candles vêm direto da Binance, no navegador. Saldos, ordens e experimentos vêm de `/api/live/*` (`netlify/edge-functions/live.js`), que confere a sessão e repassa para `serverless-live-execution-api`, no repositório `tbot-lambda-collection`.
+
+- Variáveis no Netlify, escopo Functions: `LIVE_API_URL` e `LIVE_API_KEY`. Sem elas, a página avisa que a execução não está conectada.
+- O **Dashboard** usa a mesma API (`GET /api/live/portfolio`, `src/lib/account.ts`): valor, resultado, composição, volume e histórico diário saem da corretora. Só quando ela não responde entram os dados de exemplo de `src/data/portfolio.ts`, com a etiqueta "Mockado" em cada bloco.
+- O setor de cada moeda vem de uma lista nossa (`src/data/sectors.ts`), porque a Binance não informa.
+- Ordens, saldos e execuções chegam por WebSocket, de um serviço que fica ligado (`src/stream`, naquele mesmo repositório). O endereço dele vai em `LIVE_STREAM_URL`. Sem ele, ou se ele cair, as páginas consultam a API a cada 5 segundos (30 no Dashboard) e voltam ao WebSocket sozinhas (`src/lib/follow.ts`).
+- Local: `npm run local:demo` em `serverless-live-execution-api` e `npm start` aqui (`src/setupProxy.js` liga os dois).

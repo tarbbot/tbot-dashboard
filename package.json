@@ -7,11 +7,11 @@
     "@types/node": "^20.10.0",
     "@types/react": "^18.2.42",
     "@types/react-dom": "^18.2.17",
+    "lightweight-charts": "^5.4.0",
     "or": "^0.2.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-scripts": "5.0.1",
-    "recharts": "^2.10.3",
     "typescript": "^4.9.5",
     "web-vitals": "^3.5.0"
   },
@@ -19,7 +19,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "test:gate": "node --test scripts/gate.test.mjs",
+    "test:gate": "node --test scripts/gate.test.mjs scripts/live.test.mjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

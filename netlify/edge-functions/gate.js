@@ -10,19 +10,20 @@ const HOME = 'https://znit.io/';
 
 const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
-export const validSession = async (cookies, secret) => {
-  if (!secret || secret.length < 32) return false;
+/** What the login signed ({ u: name, exp }), or null. */
+export const readSession = async (cookies, secret) => {
+  if (!secret || secret.length < 32) return null;
   const value = (cookies || '').split(/;\s*/).find((c) => c.startsWith('znit_session='))?.slice('znit_session='.length);
   const [payload, sig, extra] = (value || '').split('.');
-  if (!payload || !sig || extra !== undefined) return false;
+  if (!payload || !sig || extra !== undefined) return null;
   try {
     const text = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', text.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
-    if (!(await crypto.subtle.verify('HMAC', key, bytes(sig), text.encode(payload)))) return false;
-    const { exp } = JSON.parse(new TextDecoder().decode(bytes(payload)));
-    return typeof exp === 'number' && exp > Date.now() / 1000;
+    if (!(await crypto.subtle.verify('HMAC', key, bytes(sig), text.encode(payload)))) return null;
+    const session = JSON.parse(new TextDecoder().decode(bytes(payload)));
+    return typeof session.exp === 'number' && session.exp > Date.now() / 1000 ? session : null;
   } catch {
-    return false;
+    return null;
   }
 };
 
@@ -38,7 +39,7 @@ export default async (request, context) => {
     const scope = `Path=/; Max-Age=0; Secure; SameSite=Lax${/(^|\.)znit\.io$/.test(url.hostname) ? '; Domain=znit.io' : ''}`;
     return go(HOME, [`znit_session=; HttpOnly; ${scope}`, `znit_user=; ${scope}`]);
   }
-  if (!(await validSession(request.headers.get('cookie'), Netlify.env.get('SESSION_SECRET')))) {
+  if (!(await readSession(request.headers.get('cookie'), Netlify.env.get('SESSION_SECRET')))) {
     return (request.headers.get('accept') || '').includes('text/html')
       ? go(LOGIN)
       : new Response('Unauthorized', { status: 401, headers: { 'Cache-Control': 'no-store' } });
