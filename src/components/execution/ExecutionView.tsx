@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReveal } from '../../lib/fx';
-import { ApiError, Experiment, frameFor, Funds, Level, Market, Order, result, Snapshot, Trade, useExecution, useMarket } from '../../lib/live';
+import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, result, Trade, useExecution, useHistory, useMarket } from '../../lib/live';
 import KpiCard from '../KpiCard';
 import Panel from '../Panel';
 import LiveChart, { ChartHandle } from './LiveChart';
@@ -12,6 +12,8 @@ const pct = (v: number, d = 2) => `${signed(v, d)}%`;
 const tone = (v: number) => (Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down');
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR');
 const day = (ms: number) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** The time, with the date when it was not today. */
+const when = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? clock(ms) : `${new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${clock(ms)}`);
 const span = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return `${s}s`;
@@ -66,9 +68,35 @@ const Book: React.FC<{ market: Market | null; orders: Order[] }> = ({ market, or
 };
 
 /* ---------- tables ---------- */
-const Table: React.FC<{ label: string; head: string[]; empty: string; children: React.ReactNode[] }> = ({ label, head, empty, children }) =>
-  children.length ? (
-    <div className="live-table" tabIndex={0} role="region" aria-label={label}>
+const STEP = 50;
+interface TableProps {
+  label: string;
+  head: string[];
+  empty: string;
+  children: React.ReactNode[];
+  /** Where older rows come from. With it, the table draws and fetches more as it is scrolled. */
+  older?: Pick<History<unknown>, 'done' | 'loading' | 'failed' | 'more'>;
+}
+const Table: React.FC<TableProps> = ({ label, head, empty, children, older }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(STEP);
+  const count = children.length;
+  const more = older?.more;
+  const waiting = !!older && !older.done && !older.loading && !older.failed;
+  const hidden = !!older && count > shown;
+
+  useEffect(() => {
+    if (!end.current || (!hidden && !waiting)) return;
+    // made again after each load, so a list still too short to scroll keeps asking
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && (hidden ? setShown((n) => n + STEP) : more?.()), { root: box.current, rootMargin: '0px 0px 240px 0px' });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [hidden, waiting, more, shown, count]);
+
+  if (!count && (!older || older.done)) return <p className="wait">{empty}</p>;
+  return (
+    <div className="live-table" ref={box} tabIndex={0} role="region" aria-label={label}>
       <table>
         <thead>
           <tr>
@@ -79,12 +107,24 @@ const Table: React.FC<{ label: string; head: string[]; empty: string; children: 
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody>{older ? children.slice(0, shown) : children}</tbody>
       </table>
+      {older && (
+        <div className="table-end" ref={end} role="status">
+          {older.failed ? (
+            <button type="button" className="btn" onClick={older.more}>
+              Não carregou. Tentar de novo
+            </button>
+          ) : older.done && !hidden ? (
+            'Fim do histórico'
+          ) : (
+            'Carregando…'
+          )}
+        </div>
+      )}
     </div>
-  ) : (
-    <p className="wait">{empty}</p>
   );
+};
 
 const MyOrders: React.FC<{ orders: Order[]; price: number; now: number }> = ({ orders, price, now }) => {
   const rows = orders.slice().sort((a, b) => b.price - a.price);
@@ -108,43 +148,74 @@ const MyOrders: React.FC<{ orders: Order[]; price: number; now: number }> = ({ o
   );
 };
 
-const Fills: React.FC<{ trades: Trade[]; since: number }> = ({ trades, since }) => (
-  <Table label="Execuções recentes" head={['Hora', 'Lado', 'Preço', 'Quantidade', 'Total', 'Tipo']} empty="Nenhuma execução ainda.">
-    {trades
-      .slice(-50)
-      .reverse()
-      .map((t) => (
-        <tr key={t.id} className={t.time < since ? 'before' : ''} title={t.time < since ? 'Antes deste experimento' : undefined}>
-          <td>{clock(t.time)}</td>
-          <td className={t.side}>{SIDE[t.side]}</td>
-          <td>{num(t.price)}</td>
-          <td>{num(t.amount, 5)}</td>
-          <td>{num(t.cost)}</td>
-          <td>{t.maker ? 'maker' : 'taker'}</td>
-        </tr>
-      ))}
+const Fills: React.FC<{ trades: History<Trade>; since: number }> = ({ trades, since }) => (
+  <Table label="Execuções" head={['Hora', 'Lado', 'Preço', 'Quantidade', 'Total', 'Tipo']} empty="Nenhuma execução ainda." older={trades}>
+    {trades.rows.map((t) => (
+      <tr key={t.id} className={t.time < since ? 'before' : ''} title={t.time < since ? 'Antes deste experimento' : undefined}>
+        <td>{when(t.time)}</td>
+        <td className={t.side}>{SIDE[t.side]}</td>
+        <td>{num(t.price)}</td>
+        <td>{num(t.amount, 5)}</td>
+        <td>{num(t.cost)}</td>
+        <td>{t.maker ? 'maker' : 'taker'}</td>
+      </tr>
+    ))}
   </Table>
 );
 
-/** The terminal's event feed, told from what the exchange keeps, so a reload does not empty it. */
-const Events: React.FC<{ snap: Snapshot }> = ({ snap }) => {
-  const { orders, trades, experiment } = snap;
-  const events = useMemo(() => {
-    const all = [
-      ...orders.map((o) => ({ id: `n${o.id}`, at: o.time, side: o.side, what: 'Ordem criada', price: o.price, amount: o.amount })),
-      ...orders.filter((o) => !o.open).map((o) => ({ id: `c${o.id}`, at: o.updated, side: o.side, what: o.filled ? 'Ordem executada' : 'Ordem cancelada', price: o.price, amount: o.filled || o.amount })),
-      ...trades.map((t) => ({ id: `t${t.id}`, at: t.time, side: t.side, what: 'Execução', price: t.price, amount: t.amount })),
-    ];
-    return all
-      .filter((e) => e.at >= experiment.startedAt)
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 60);
-  }, [orders, trades, experiment.startedAt]);
+const OrderHistory: React.FC<{ orders: History<Order>; open: Order[]; since: number }> = ({ orders, open, since }) => {
+  // an order read long ago as open may have closed since: the open list is always current
+  const now = new Map(open.map((o) => [o.id, o]));
+  const newest = Math.max(0, ...open.map((o) => o.id)); // one placed after that list was read is still open
   return (
-    <Table label="Eventos" head={['Hora', 'O que houve', 'Lado', 'Quantidade', 'Preço']} empty="Nada aconteceu desde o início deste experimento.">
+    <Table label="Histórico de ordens" head={['Criada', 'Lado', 'Preço', 'Quantidade', 'Executado', 'Situação', 'Robô']} empty="Nenhuma ordem nos últimos 30 dias." older={orders}>
+      {orders.rows.map((row) => {
+        const o = now.get(row.id) || row;
+        const state = now.has(o.id) || (o.open && o.id > newest) ? 'Aberta' : o.open ? 'Fechada' : o.filled >= o.amount ? 'Executada' : o.filled ? 'Executada em parte' : 'Cancelada';
+        return (
+          <tr key={o.id} className={o.time < since ? 'before' : ''} title={o.time < since ? 'Antes deste experimento' : undefined}>
+            <td>{when(o.time)}</td>
+            <td className={o.side}>{SIDE[o.side]}</td>
+            <td>{num(o.price)}</td>
+            <td>{num(o.amount, 5)}</td>
+            <td>{num((o.filled / o.amount) * 100, 0)}%</td>
+            <td>{state}</td>
+            <td className="tag" title={o.clientOrderId}>
+              {o.clientOrderId}
+            </td>
+          </tr>
+        );
+      })}
+    </Table>
+  );
+};
+
+/** The terminal's event feed, told from what the exchange keeps, so a reload does not empty it. */
+const Events: React.FC<{ orders: History<Order>; trades: History<Trade>; since: number }> = ({ orders, trades, since }) => {
+  // orders and trades load on their own: only the stretch both cover can be told in order
+  const from = Math.max(since, orders.done ? 0 : orders.from, trades.done ? 0 : trades.from);
+  const events = useMemo(
+    () =>
+      [
+        ...orders.rows.map((o) => ({ id: `n${o.id}`, at: o.time, side: o.side, what: 'Ordem criada', price: o.price, amount: o.amount })),
+        ...orders.rows.filter((o) => !o.open).map((o) => ({ id: `c${o.id}`, at: o.updated, side: o.side, what: o.filled ? 'Ordem executada' : 'Ordem cancelada', price: o.price, amount: o.filled || o.amount })),
+        ...trades.rows.map((t) => ({ id: `t${t.id}`, at: t.time, side: t.side, what: 'Execução', price: t.price, amount: t.amount })),
+      ]
+        .filter((e) => e.at >= from)
+        .sort((a, b) => b.at - a.at),
+    [orders.rows, trades.rows, from]
+  );
+  const behind = !orders.done && (trades.done || orders.from >= trades.from) ? orders : trades;
+  return (
+    <Table
+      label="Eventos"
+      head={['Hora', 'O que houve', 'Lado', 'Quantidade', 'Preço']}
+      empty="Nada aconteceu desde o início deste experimento."
+      older={{ done: from <= since, loading: behind.loading, failed: behind.failed, more: behind.more }}
+    >
       {events.map((e) => (
         <tr key={e.id}>
-          <td>{clock(e.at)}</td>
+          <td>{when(e.at)}</td>
           <td>{e.what}</td>
           <td className={e.side}>{SIDE[e.side]}</td>
           <td>{num(e.amount, 5)}</td>
@@ -308,6 +379,8 @@ const ExecutionView: React.FC = () => {
   const chart = useRef<ChartHandle>(null);
   const [asking, setAsking] = useState(false);
   const { snap, past, error, discard, retry } = useExecution();
+  const orders = useHistory('orders', snap?.orders);
+  const trades = useHistory('trades', snap?.trades);
   const now = useNow();
   const e = snap?.experiment;
   const frame = e ? frameFor(e.startedAt) : '1m';
@@ -357,7 +430,6 @@ const ExecutionView: React.FC = () => {
         <div>
           <p className="eyebrow">
             Binance {snap.testnet ? 'testnet' : 'conta real'} · {snap.base}/{snap.quote}
-            {snap.demo && ' · conta simulada'}
           </p>
           <h1>Execução</h1>
         </div>
@@ -374,6 +446,11 @@ const ExecutionView: React.FC = () => {
         </div>
       </header>
 
+      {snap.demo && (
+        <p className="notice demo" role="note">
+          <b>Conta simulada.</b> O preço é o da testnet, mas saldo, ordens e resultado são inventados e não batem com o terminal.
+        </p>
+      )}
       {(snap.reset || snap.syncing || error) && (
         <p className="notice" role="status">
           {error
@@ -412,7 +489,7 @@ const ExecutionView: React.FC = () => {
       </div>
 
       <div className="strip rv">
-        <KpiCard label={`Patrimônio (${snap.quote})`} value={num(r.value)} sub={`Começou com ${num(r.start)}`} />
+        <KpiCard label={`Patrimônio${snap.demo ? ' simulado' : ''} (${snap.quote})`} value={num(r.value)} sub={`Começou com ${num(r.start)}`} />
         <KpiCard label="Resultado" value={signed(r.total)} trend={tone(r.total)} sub={pct(r.percent)} />
         <KpiCard label="Efeito do mercado" value={signed(r.market)} trend={tone(r.market)} sub="Só pela variação do preço" />
         <KpiCard label="Efeito do robô" value={signed(r.bot)} trend={tone(r.bot)} sub="Comparado a não operar" />
@@ -444,13 +521,16 @@ const ExecutionView: React.FC = () => {
         <MyOrders orders={snap.openOrders} price={price} now={now} />
       </Panel>
       <div className="grid-half">
-        <Panel title="Execuções recentes" index={1}>
-          <Fills trades={snap.trades} since={e.startedAt} />
+        <Panel title="Execuções" index={1}>
+          <Fills trades={trades} since={e.startedAt} />
         </Panel>
         <Panel title="Eventos" index={2}>
-          <Events snap={snap} />
+          <Events orders={orders} trades={trades} since={e.startedAt} />
         </Panel>
       </div>
+      <Panel title="Histórico de ordens" index={1}>
+        <OrderHistory orders={orders} open={snap.openOrders} since={e.startedAt} />
+      </Panel>
       <Panel title="Experimentos descartados" index={1}>
         <Past list={past} quote={snap.quote} />
       </Panel>

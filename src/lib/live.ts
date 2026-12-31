@@ -173,6 +173,75 @@ export const useExecution = () => {
   return { snap, past, error, discard, retry: () => again.current() };
 };
 
+interface Row {
+  id: number;
+  time: number;
+}
+export interface History<T> {
+  rows: T[]; // newest first
+  from: number; // everything since this moment is in `rows`
+  done: boolean;
+  loading: boolean;
+  failed: boolean;
+  more: () => void;
+}
+
+/** The list the snapshots bring, kept as it slides, plus the older pages asked for with `more`. */
+export const useHistory = <T extends Row>(kind: 'orders' | 'trades', recent: T[] | undefined): History<T> => {
+  const kept = useRef(new Map<number, T>());
+  const newest = useRef(0);
+  const cursor = useRef<number | null | undefined>(undefined);
+  const busy = useRef(false);
+  const round = useRef(0);
+  const [view, setView] = useState<{ rows: T[]; from: number; done: boolean }>({ rows: [], from: Date.now(), done: false });
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const show = useCallback(() => {
+    const rows = Array.from(kept.current.values()).sort((a, b) => b.time - a.time || b.id - a.id);
+    setView({ rows, from: cursor.current || 0, done: cursor.current === null });
+  }, []);
+
+  useEffect(() => {
+    if (!recent) return;
+    const last = recent.length ? recent[recent.length - 1].id : 0;
+    // too long away (or the testnet was wiped): what is kept no longer joins what came, so start over
+    const joins = kept.current.size === 0 || (last >= newest.current && recent[0].id <= newest.current);
+    if (!joins) {
+      kept.current.clear();
+      cursor.current = undefined;
+      round.current++;
+    }
+    newest.current = last;
+    recent.forEach((r) => kept.current.set(r.id, r));
+    // one millisecond later, so others of that same instant are asked for too; repeated ones fall on the same id
+    if (cursor.current === undefined) cursor.current = recent.length ? Math.min(...recent.map((r) => r.time)) + 1 : Date.now();
+    show();
+  }, [recent, show]);
+
+  const more = useCallback(async () => {
+    if (busy.current || !cursor.current) return;
+    busy.current = true;
+    setLoading(true);
+    setFailed(false);
+    const started = round.current;
+    try {
+      const page = await api<{ rows: T[]; next: number | null }>(`history?kind=${kind}&before=${cursor.current}`);
+      if (started === round.current) {
+        page.rows.forEach((r) => !kept.current.has(r.id) && kept.current.set(r.id, r));
+        cursor.current = page.next;
+        show();
+      }
+    } catch {
+      setFailed(true);
+    }
+    busy.current = false;
+    setLoading(false);
+  }, [kind, show]);
+
+  return { ...view, loading, failed, more };
+};
+
 /** A candle; time in seconds. */
 export interface Candle {
   time: number;

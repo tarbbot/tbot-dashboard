@@ -8,6 +8,8 @@
 .btn:disabled { opacity: 0.6; cursor: default; }
 .btn.main-btn { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
 .notice { padding: 12px 16px; background: var(--bg3); border: 1px solid var(--line2); color: var(--ink2); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.notice.demo { border-color: #c98a1b; color: var(--ink); }
+.table-end { display: grid; place-items: center; min-height: 48px; font: 500 12px var(--mono); color: var(--mute); }
 .live .up { color: var(--up); }
 .live .down { color: var(--down); }
 

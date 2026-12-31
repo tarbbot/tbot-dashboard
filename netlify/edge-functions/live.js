@@ -8,7 +8,7 @@
 
 import { readSession } from './gate.js';
 
-const ROUTES = ['GET /api/live/execution', 'GET /api/live/experiments', 'POST /api/live/experiments'];
+const ROUTES = ['GET /api/live/execution', 'GET /api/live/experiments', 'GET /api/live/history', 'POST /api/live/experiments'];
 
 const answer = (status, error) =>
   new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' } });
@@ -27,7 +27,7 @@ export default async (request) => {
   const key = Netlify.env.get('LIVE_API_KEY');
   if (!api || !key) return answer(503, 'not-configured');
   try {
-    const res = await fetch(api + url.pathname.slice('/api/live'.length), {
+    const res = await fetch(api + url.pathname.slice('/api/live'.length) + url.search, {
       method: request.method,
       headers: { Authorization: `Bearer ${key}`, 'X-User': encodeURIComponent(session.u || ''), ...(post && { 'Content-Type': 'application/json' }) },
       ...(post && { body: (await request.text()).slice(0, 1000) }),

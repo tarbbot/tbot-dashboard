@@ -24,7 +24,7 @@ const call = (path, { method = 'GET', headers = {}, body } = {}) => live(new Req
 test('a signed-in visitor is passed on, with the key and the name', async () => {
   const res = await call('/api/live/execution?x=1', { headers: { authorization: 'Bearer mine', 'x-user': 'other' } });
   assert.deepEqual([res.status, await res.json(), res.headers.get('x-internal')], [200, { ok: true }, null]);
-  assert.deepEqual([sent.url, sent.headers.Authorization, sent.headers['X-User']], ['https://api.test/execution', 'Bearer the-key', 'jos%C3%A9']);
+  assert.deepEqual([sent.url, sent.headers.Authorization, sent.headers['X-User']], ['https://api.test/execution?x=1', 'Bearer the-key', 'jos%C3%A9']);
 });
 
 test('no session, an expired one, or an unknown route reach nothing', async () => {
