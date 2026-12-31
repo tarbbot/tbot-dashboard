@@ -89,7 +89,16 @@ export class ApiError extends Error {
   }
 }
 
-const api = async <T,>(path: string, body?: unknown): Promise<T> => {
+/** What went wrong, said to who is looking: a title and what to do. */
+export const problem = (e: ApiError): [string, string] => {
+  if (e.status === 401) return ['Sua sessão terminou', 'Entre de novo em znit.io para continuar acompanhando.'];
+  if (e.code === 'not-configured') return ['A execução ainda não está conectada', 'Falta configurar o endereço e a chave da API de execução no servidor.'];
+  if (e.code === 'exchange') return ['A Binance recusou a consulta', e.message];
+  if (e.status === 429) return ['A Binance pediu para esperar', 'Foram consultas demais em pouco tempo. A página tenta de novo sozinha.'];
+  return ['Sem resposta do servidor', 'A página tenta de novo sozinha.'];
+};
+
+export const api = async <T,>(path: string, body?: unknown): Promise<T> => {
   const res = await fetch(`/api/live/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new ApiError(res.status, data?.error || 'unreachable', data?.message);

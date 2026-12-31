@@ -5,7 +5,8 @@ import { useOutsideClose } from '../hooks/useOutsideClose';
 import { IconBell, IconChevron, IconLogout, IconMessage, IconSearch, IconSettings, IconUser } from './icons';
 
 interface Props {
-  demo: boolean; // the search, the period and the notice belong to the demo dashboard
+  tools: boolean; // the search and the period belong to the dashboard
+  source: string; // where its figures come from
   search: string;
   onSearch: (v: string) => void;
   period: Period;
@@ -23,7 +24,7 @@ const readUser = (): string => {
   }
 };
 
-const Topbar: React.FC<Props> = ({ demo, search, onSearch, period, onPeriod, onMenu }) => {
+const Topbar: React.FC<Props> = ({ tools, source, search, onSearch, period, onPeriod, onMenu }) => {
   const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
@@ -50,7 +51,7 @@ const Topbar: React.FC<Props> = ({ demo, search, onSearch, period, onPeriod, onM
         <i />
       </button>
 
-      {demo && (
+      {tools && (
         <>
           <div className="search" ref={searchRef} role="search">
             <IconSearch className="search-ico" />
@@ -120,9 +121,7 @@ const Topbar: React.FC<Props> = ({ demo, search, onSearch, period, onPeriod, onM
             ))}
           </select>
 
-          <span className="demo-chip" title="Os valores exibidos são simulados">
-            Dados de demonstração
-          </span>
+          <span className="demo-chip">{source}</span>
         </>
       )}
 

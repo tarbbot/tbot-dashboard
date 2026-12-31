@@ -8,7 +8,7 @@
 
 import { readSession } from './gate.js';
 
-const ROUTES = ['GET /api/live/execution', 'GET /api/live/experiments', 'GET /api/live/history', 'POST /api/live/experiments'];
+const ROUTES = ['GET /api/live/execution', 'GET /api/live/experiments', 'GET /api/live/history', 'GET /api/live/portfolio', 'POST /api/live/experiments'];
 
 const answer = (status, error) =>
   new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' } });

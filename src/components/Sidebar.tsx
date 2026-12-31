@@ -16,12 +16,13 @@ export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: num
 
 interface Props {
   active: ModuleId;
+  source: string; // where the dashboard's figures come from
   onSelect: (id: ModuleId) => void;
   open: boolean;
   onClose: () => void;
 }
 
-const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
+const Sidebar: React.FC<Props> = ({ active, source, onSelect, open, onClose }) => (
   <>
     {open && <div className="scrim" onClick={onClose} aria-hidden="true" />}
     <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Navegação principal">
@@ -60,10 +61,10 @@ const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
         ))}
       </nav>
 
-      {active !== 'execution' && (
+      {active === 'dashboard' && (
         <div className="side-foot">
           <span className="dot" aria-hidden="true" />
-          <span>Ambiente de demonstração</span>
+          <span>{source}</span>
         </div>
       )}
     </aside>

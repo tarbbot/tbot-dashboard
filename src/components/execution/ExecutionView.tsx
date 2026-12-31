@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReveal } from '../../lib/fx';
-import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, result, Trade, useExecution, useHistory, useMarket } from '../../lib/live';
+import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, result, Trade, problem, useExecution, useHistory, useMarket } from '../../lib/live';
 import KpiCard from '../KpiCard';
+import { Mocked } from '../MockTag';
 import Panel from '../Panel';
 import LiveChart, { ChartHandle } from './LiveChart';
 import '../../styles/execution.css';
@@ -366,14 +367,6 @@ const DiscardDialog: React.FC<{ number: number; onConfirm: () => Promise<void>; 
 };
 
 /* ---------- page ---------- */
-const problem = (e: ApiError): [string, string] => {
-  if (e.status === 401) return ['Sua sessão terminou', 'Entre de novo em znit.io para continuar acompanhando.'];
-  if (e.code === 'not-configured') return ['A execução ainda não está conectada', 'Falta configurar o endereço e a chave da API de execução no servidor.'];
-  if (e.code === 'exchange') return ['A Binance recusou a consulta', e.message];
-  if (e.status === 429) return ['A Binance pediu para esperar', 'Foram consultas demais em pouco tempo. A página tenta de novo sozinha.'];
-  return ['Sem resposta do servidor', 'A página tenta de novo sozinha.'];
-};
-
 const ExecutionView: React.FC = () => {
   const root = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle>(null);
@@ -425,6 +418,7 @@ const ExecutionView: React.FC = () => {
   const status = error ? 'down' : age > 20000 || !market?.live ? 'late' : 'up';
 
   return (
+    <Mocked.Provider value={snap.demo}>
     <div className="view live" ref={root}>
       <header className="page-head live-head">
         <div>
@@ -489,7 +483,7 @@ const ExecutionView: React.FC = () => {
       </div>
 
       <div className="strip rv">
-        <KpiCard label={`Patrimônio${snap.demo ? ' simulado' : ''} (${snap.quote})`} value={num(r.value)} sub={`Começou com ${num(r.start)}`} />
+        <KpiCard label={`Patrimônio (${snap.quote})`} value={num(r.value)} sub={`Começou com ${num(r.start)}`} />
         <KpiCard label="Resultado" value={signed(r.total)} trend={tone(r.total)} sub={pct(r.percent)} />
         <KpiCard label="Efeito do mercado" value={signed(r.market)} trend={tone(r.market)} sub="Só pela variação do preço" />
         <KpiCard label="Efeito do robô" value={signed(r.bot)} trend={tone(r.bot)} sub="Comparado a não operar" />
@@ -499,7 +493,7 @@ const ExecutionView: React.FC = () => {
         <Panel title={`Preço e ordens, velas de ${frame}`} index={1} legend={[{ name: 'Compras', key: 'up' }, { name: 'Vendas', key: 'down' }, { name: 'Experimento', key: 'band' }]}>
           <LiveChart ref={chart} startedAt={e.startedAt} orders={snap.openOrders} trades={snap.trades} label={`Preço de ${snap.base} com as ordens e execuções do robô. Os mesmos dados estão nas tabelas abaixo.`} />
         </Panel>
-        <Panel title="Livro de ofertas" index={2}>
+        <Panel title="Livro de ofertas" real index={2}>
           <Book market={market} orders={snap.openOrders} />
         </Panel>
       </div>
@@ -537,6 +531,7 @@ const ExecutionView: React.FC = () => {
 
       {asking && <DiscardDialog number={e.number} onConfirm={() => discard(e.number)} onClose={() => setAsking(false)} />}
     </div>
+    </Mocked.Provider>
   );
 };
 

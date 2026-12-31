@@ -5,6 +5,8 @@ import Particles from './components/Particles';
 import Sidebar, { ModuleId, MODULES } from './components/Sidebar';
 import Topbar from './components/Topbar';
 import { buildPortfolio, PERIOD_LABEL, Period } from './data/portfolio';
+import { fromAccount, useAccount } from './lib/account';
+import { problem } from './lib/live';
 import './styles/theme.css';
 import './styles/dashboard.css';
 import './styles/charts.css';
@@ -21,7 +23,9 @@ const PortfolioDashboard: React.FC = () => {
   const [search, setSearch] = useState('');
   const [menu, setMenu] = useState(false);
 
-  const data = useMemo(() => buildPortfolio(period), [period]);
+  const { account, error, retry } = useAccount(module === 'dashboard');
+  const data = useMemo(() => (account ? fromAccount(account, period) : error ? buildPortfolio(period) : null), [account, !account && error, period]); // eslint-disable-line react-hooks/exhaustive-deps
+  const source = !account ? (error ? 'Dados de exemplo' : 'Lendo a conta…') : account.demo ? 'Conta simulada' : account.testnet ? 'Binance testnet' : 'Binance';
   const current = MODULES.find((m) => m.id === module)!;
 
   useEffect(() => {
@@ -48,10 +52,10 @@ const PortfolioDashboard: React.FC = () => {
         Pular para o conteúdo
       </a>
       <Particles />
-      <Sidebar active={module} onSelect={open} open={menu} onClose={() => setMenu(false)} />
+      <Sidebar source={source} active={module} onSelect={open} open={menu} onClose={() => setMenu(false)} />
 
       <div className="main">
-        <Topbar demo={module !== 'execution'} search={search} onSearch={setSearch} period={period} onPeriod={setPeriod} onMenu={() => setMenu(true)} />
+        <Topbar tools={module === 'dashboard'} source={source} search={search} onSearch={setSearch} period={period} onPeriod={setPeriod} onMenu={() => setMenu(true)} />
         <main id="main" tabIndex={-1} className="content">
           {module === 'execution' ? (
             <Suspense fallback={null}>
@@ -63,7 +67,32 @@ const PortfolioDashboard: React.FC = () => {
                 <p className="eyebrow">{module === 'dashboard' ? `Visão geral · ${PERIOD_LABEL[period]}` : 'Em breve'}</p>
                 <h1>{current.label}</h1>
               </header>
-              {module === 'dashboard' ? <DashboardView key="dashboard" data={data} period={period} search={search} /> : <ModuleSoon key={module} id={module} />}
+              {module === 'dashboard' && error && (
+                <p className="notice mock-notice" role="status">
+                  <span>
+                    <b>{problem(error)[0]}.</b> {account ? 'Os números são da última leitura.' : 'Enquanto isso, o painel mostra dados de exemplo, marcados como "Mockado".'}
+                  </span>
+                  <button type="button" className="btn" onClick={retry}>
+                    Tentar agora
+                  </button>
+                </p>
+              )}
+              {module === 'dashboard' && account?.demo && (
+                <p className="notice demo mock-notice" role="note">
+                  <span>
+                    <b>Conta simulada.</b> Saldo e operações são inventados.
+                  </span>
+                </p>
+              )}
+              {module !== 'dashboard' ? (
+                <ModuleSoon key={module} id={module} />
+              ) : data ? (
+                <DashboardView key={data.mock ? 'mock' : 'real'} data={data} period={period} search={search} />
+              ) : (
+                <div className="soon" role="status">
+                  <p>Lendo a conta na Binance…</p>
+                </div>
+              )}
             </>
           )}
         </main>

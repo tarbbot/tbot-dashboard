@@ -248,4 +248,6 @@ O dashboard só é servido a quem entrou em https://znit.io. A verificação rod
 A página **Execução** mostra o que o robô está fazendo na Binance, como o `tbot-testnet-dashboard`, e permite descartar o experimento atual e abrir outro. Preço, livro e candles vêm direto da Binance, no navegador. Saldos, ordens e experimentos vêm de `/api/live/*` (`netlify/edge-functions/live.js`), que confere a sessão e repassa para `serverless-live-execution-api`, no repositório `tbot-lambda-collection`.
 
 - Variáveis no Netlify, escopo Functions: `LIVE_API_URL` e `LIVE_API_KEY`. Sem elas, a página avisa que a execução não está conectada.
+- O **Dashboard** usa a mesma API (`GET /api/live/portfolio`, `src/lib/account.ts`): valor, resultado, composição, volume e histórico diário saem da corretora. Só quando ela não responde entram os dados de exemplo de `src/data/portfolio.ts`, com a etiqueta "Mockado" em cada bloco.
+- O setor de cada moeda vem de uma lista nossa (`src/data/sectors.ts`), porque a Binance não informa.
 - Local: `npm run local:demo` em `serverless-live-execution-api` e `npm start` aqui (`src/setupProxy.js` liga os dois).
