@@ -29,14 +29,14 @@ const POLL = 30000;
 export const useAccount = (on: boolean) => {
   const [read, setRead] = useState<Account | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const line = useRef<Following | null>(null);
+  const line = useRef<Following<Account> | null>(null);
 
   useEffect(() => {
     if (!on) return;
     const l = follow<Account>({
-      topic: 'portfolio',
       path: 'portfolio',
       every: POLL,
+      apart: 15000,
       partial: (a) => (a as { syncing: boolean }).syncing, // a long history is read in parts
       onData: (a) => {
         setRead(a);

@@ -1,6 +1,8 @@
-// The execution page's data. The account comes from our stream or our API (/api/live, behind the login; see follow.ts);
+// The execution page's data. The account comes from our API (/api/live, behind the login) and Binance's
+// stream of it (see follow.ts);
 // price, order book and candles come straight from Binance's public streams, which need no key.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apply } from './events';
 import { follow, Following, Via } from './follow';
 
 export type Side = 'buy' | 'sell';
@@ -114,7 +116,7 @@ export const useExecution = () => {
   const [past, setPast] = useState<Experiment[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const newest = useRef(0);
-  const line = useRef<Following | null>(null);
+  const line = useRef<Following<Snapshot> | null>(null);
 
   const accept = useCallback((s: Snapshot) => {
     // an answer from before a discard can still arrive after it
@@ -126,9 +128,10 @@ export const useExecution = () => {
 
   useEffect(() => {
     const l = follow<Snapshot>({
-      topic: 'execution',
       path: 'execution',
       every: POLL,
+      apart: POLL,
+      merge: apply,
       onData: (s, how) => {
         accept(s);
         setVia(how);
@@ -154,8 +157,9 @@ export const useExecution = () => {
   const discard = useCallback(
     async (n: number) => {
       try {
-        accept(await api<Snapshot>('experiments', { discard: n }));
-        line.current?.refresh();
+        const s = await api<Snapshot>('experiments', { discard: n });
+        line.current?.set(s);
+        accept(s);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) line.current?.retry();
         throw e;

@@ -53,17 +53,9 @@ test('setup and network failures have their own answers, never a 401', async () 
   assert.deepEqual(await (await call('/api/live/execution')).json(), { error: 'not-configured' });
 });
 
-test('a signed-in visitor gets a ticket for the stream, good for a minute and until the session ends', async () => {
-  assert.deepEqual(await (await call('/api/live/stream')).json(), { error: 'no-stream' });
-  env.LIVE_STREAM_URL = 'wss://stream.test';
+test('the signed request for the stream goes to whoever is signed in, and is not kept', async () => {
   assert.equal((await call('/api/live/stream', { headers: { cookie: '' } })).status, 401);
-  const end = Math.floor(Date.now() / 1000) + 500;
-  const { url } = await (await call('/api/live/stream', { headers: { cookie: cookie(end) } })).json();
-  const [payload, sig] = url.slice('wss://stream.test/stream?ticket='.length).split('.');
-  // the way the stream checks it
-  assert.equal(sig, createHmac('sha256', 'the-key').update(`stream.${payload}`).digest('base64url'));
-  const t = JSON.parse(Buffer.from(payload, 'base64url'));
-  assert.deepEqual([t.u, t.end], ['josé', end]);
-  assert.ok(Math.abs(t.exp - Date.now() / 1000 - 60) < 3);
   assert.equal(sent, undefined);
+  const res = await call('/api/live/stream');
+  assert.deepEqual([res.status, sent.url, res.headers.get('cache-control')], [200, 'https://api.test/stream', 'private, no-store']);
 });
