@@ -1,8 +1,9 @@
 // The dashboard's real data: what the exchange says about the account, turned into what the panels show.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { bands, DAYS, Part, Period, PortfolioData, WINDOWS } from '../data/portfolio';
 import { sectorOf } from '../data/sectors';
-import { api, ApiError, Funds } from './live';
+import { follow, Following } from './follow';
+import { ApiError, Funds, usePrice } from './live';
 
 export interface Account {
   syncing: false;
@@ -23,50 +24,45 @@ export interface Account {
 }
 
 const POLL = 30000;
-const POLL_FAILED = 60000;
 
-/** The account while `on`, read again every half minute. */
+/** The account while `on`: told by the stream, or read every half minute, with the price of now in between. */
 export const useAccount = (on: boolean) => {
-  const [account, setAccount] = useState<Account | null>(null);
+  const [read, setRead] = useState<Account | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const again = useRef<() => void>(() => undefined);
+  const line = useRef<Following | null>(null);
 
   useEffect(() => {
     if (!on) return;
-    let timer = 0;
-    let busy = false;
-    let stopped = false;
-    const run = async () => {
-      if (busy || stopped) return;
-      busy = true;
-      window.clearTimeout(timer);
-      let wait = POLL;
-      try {
-        const a = await api<Account | { syncing: true }>('portfolio');
-        if (stopped) return;
+    const l = follow<Account>({
+      topic: 'portfolio',
+      path: 'portfolio',
+      every: POLL,
+      partial: (a) => (a as { syncing: boolean }).syncing, // a long history is read in parts
+      onData: (a) => {
+        setRead(a);
         setError(null);
-        if (a.syncing) wait = 500; // a long history is read in parts
-        else setAccount(a);
-      } catch (e) {
-        if (stopped) return;
-        setError(e instanceof ApiError ? e : new ApiError(0, 'unreachable'));
-        wait = POLL_FAILED;
-      }
-      busy = false;
-      if (!document.hidden) timer = window.setTimeout(run, wait);
-    };
-    const onShow = () => !document.hidden && run();
-    again.current = run;
-    document.addEventListener('visibilitychange', onShow);
-    run();
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onShow);
-    };
+      },
+      onError: setError,
+    });
+    line.current = l;
+    return l.stop;
   }, [on]);
 
-  return { account, error, retry: useCallback(() => again.current(), []) };
+  const price = usePrice(on && read ? read.base + read.quote : undefined, !!read?.testnet);
+  const account = useMemo(() => (read && price ? atPrice(read, price) : read), [read, price]);
+  return { account, error, retry: useCallback(() => line.current?.retry(), []) };
+};
+
+/** The same balances at another price: today's value and what the coin is worth change, the past does not. */
+const atPrice = (a: Account, price: number): Account => {
+  const base = a.balance.base.free + a.balance.base.used;
+  const quote = a.balance.quote.free + a.balance.quote.used;
+  return {
+    ...a,
+    price,
+    assets: a.assets.map((x) => (x.asset === a.base ? { ...x, value: x.amount * price } : x)).sort((x, y) => y.value - x.value),
+    days: a.days.map((d, i) => (i === a.days.length - 1 ? { ...d, close: price, value: base * price + quote } : d)),
+  };
 };
 
 const NAMED = 5;
