@@ -4,7 +4,7 @@ import { matches, SEARCHABLE } from '../data/searchable';
 import { useCountUp } from '../hooks/useCountUp';
 import { useReveal } from '../lib/fx';
 import { formatCompact, formatCurrency, formatCurrencyDelta, formatDecimal, formatPercent, formatPercentDelta, formatWhole } from '../lib/format';
-import Allocation from './charts/Allocation';
+import Donut from './charts/Donut';
 import PerformanceColumns from './charts/PerformanceColumns';
 import RankBars from './charts/RankBars';
 import TimeChart from './charts/TimeChart';
@@ -82,11 +82,20 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
           </div>
         </Panel>
         <div className="col">
-          <Panel index={2} hidden={!show('circulos')} title="Composição em camadas" table={{ head: ['Camada', 'Valor', 'Parte'], rows: data.layers.map((l) => [l.name, formatCurrency(l.value), `${l.percentage}%`]) }}>
-            <Allocation total={data.totalCurrent} layers={data.layers} />
+          <Panel index={2} hidden={!show('setores')} title="Distribuição por setor" table={{ head: ['Setor', 'Valor', 'Parte'], rows: data.sectors.map((x) => [x.sector, formatCurrency(x.value), formatPercent(x.percentage)]) }}>
+            <Donut
+              title="Distribuição por setor"
+              center={{ value: String(data.sectors.length), label: 'setores' }}
+              slices={data.sectors.map((x) => ({ name: x.sector, share: x.percentage, value: formatCurrency(x.value) }))}
+            />
           </Panel>
-          <Panel index={3} hidden={!show('setores')} title="Distribuição por setor">
-            <RankBars rows={data.sectors.map((s) => ({ name: s.sector, note: formatCurrency(s.value), amount: s.value, value: formatPercent(s.percentage) }))} />
+          <Panel index={3} hidden={!show('circulos')} title="Composição em camadas" table={{ head: ['Camada', 'Valor', 'Parte'], rows: data.layers.map((l) => [l.name, formatCurrency(l.value), `${l.percentage}%`]) }}>
+            <Donut
+              shape="rings"
+              title="Composição em camadas"
+              center={{ value: formatCompact(data.totalCurrent), label: 'R$ total' }}
+              slices={data.layers.map((l) => ({ name: l.name, share: l.percentage, value: formatCurrency(l.value) }))}
+            />
           </Panel>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import DashboardView from './components/DashboardView';
 import ModuleSoon from './components/ModuleSoon';
+import Particles from './components/Particles';
 import Sidebar, { ModuleId, MODULES } from './components/Sidebar';
 import Topbar from './components/Topbar';
 import { buildPortfolio, PERIOD_LABEL, Period } from './data/portfolio';
@@ -30,6 +31,7 @@ const PortfolioDashboard: React.FC = () => {
       <a href="#main" className="skip-link">
         Pular para o conteúdo
       </a>
+      <Particles />
       <Sidebar active={module} onSelect={setModule} open={menu} onClose={() => setMenu(false)} />
 
       <div className="main">
