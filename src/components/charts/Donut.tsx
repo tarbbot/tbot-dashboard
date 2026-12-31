@@ -32,7 +32,7 @@ const Donut: React.FC<Props> = ({ title, slices, center, shape = 'pie' }) => {
           <g transform="rotate(-90 100 100)">
             {slices.map((s, i) => {
               const pie = shape === 'pie';
-              const r = pie ? 78 : 90 - i * 17;
+              const r = pie ? 78 : 95 - i * 11;
               const around = 2 * Math.PI * r;
               const part = (s.share / total) * around;
               const from = pie ? start : 0;

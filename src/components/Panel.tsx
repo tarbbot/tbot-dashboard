@@ -6,7 +6,7 @@ export interface PanelTable {
 }
 export interface LegendItem {
   name: string;
-  key: 'main' | 'ref' | 'band' | 'box' | 'mark';
+  key: 'main' | 'ref' | 'band' | 'box' | 'mark' | 'up' | 'down';
 }
 
 interface Props {

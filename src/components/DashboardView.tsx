@@ -1,9 +1,10 @@
 import React, { useMemo, useRef } from 'react';
-import { HistoryPoint, PortfolioData, Period } from '../data/portfolio';
+import { Part, PERIOD_LABEL, PortfolioData, Period } from '../data/portfolio';
 import { matches, SEARCHABLE } from '../data/searchable';
 import { useCountUp } from '../hooks/useCountUp';
 import { useReveal } from '../lib/fx';
-import { formatCompact, formatCurrency, formatCurrencyDelta, formatDecimal, formatPercent, formatPercentDelta, formatWhole } from '../lib/format';
+import { formatCompact, formatCurrency, formatCurrencyDelta, formatCurrencyShort, formatDecimal, formatPercent, formatPercentDelta, formatWhole } from '../lib/format';
+import Allocation from './charts/Allocation';
 import Donut from './charts/Donut';
 import PerformanceColumns from './charts/PerformanceColumns';
 import RankBars from './charts/RankBars';
@@ -17,10 +18,13 @@ interface Props {
   search: string;
 }
 
-const tail = (a: { value: number }[], n = 28) => a.slice(-n).map((x) => x.value);
 const full = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const short = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 const monthly = (d: Date) => d.toLocaleDateString('pt-BR', { month: '2-digit', year: '2-digit' });
+const usdt = (v: number) => `${formatWhole(v)} USDT`;
+const usdtDelta = (v: number) => `${v > 0 ? '+' : ''}${usdt(v)}`;
+const slices = (parts: Part[]) => parts.map((p) => ({ name: p.name, share: p.percentage, value: formatCurrency(p.value) }));
+const partsTable = (name: string, parts: Part[]) => ({ head: [name, 'Valor', 'Parte'], rows: parts.map((p) => [p.name, formatCurrency(p.value), formatPercent(p.percentage)]) });
 
 const DashboardView: React.FC<Props> = ({ data, period, search }) => {
   const root = useRef<HTMLDivElement>(null);
@@ -31,39 +35,31 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
     return !item || matches(item, search);
   };
 
-  const total = useCountUp(data.totalCurrent, 900);
-  const profit = useCountUp(data.totalProfit, 900, 80);
+  const profit = data.result[data.result.length - 1];
+  const totalShown = useCountUp(data.total, 900);
+  const profitShown = useCountUp(profit, 900, 80);
   const year = data.performance.find((p) => p.period === '1Y')!;
 
-  // Everything the two daily charts need, in the shape they read.
-  const daily = useMemo(() => {
-    const pair = (points: HistoryPoint[], main: string, ref: string, gap: string) => ({
-      labels: points.map((p) => full(p.date)),
-      ticks: points.map((p) => (points.length > 120 ? monthly(p.date) : short(p.date))),
-      series: [
-        { name: main, values: points.map((p) => p.value), main: true },
-        { name: ref, values: points.map((p) => p.benchmark) },
-      ],
-      table: {
-        head: ['Data', main, ref, gap],
-        rows: points.map((p) => [full(p.date), formatCurrency(p.value), formatCurrency(p.benchmark), formatCurrencyDelta(p.value - p.benchmark)]).reverse(),
-      },
-    });
+  // The days of the period, shared by the three charts over time, and their tables, latest first.
+  const days = useMemo(() => {
+    const labels = data.dates.map(full);
+    const rows = (cells: (i: number) => string[]) => labels.map((l, i) => [l, ...cells(i)]).reverse();
     return {
-      growth: pair(data.historical, 'Portfólio', 'Benchmark', 'Diferença'),
-      trading: pair(data.trading, 'Trading', 'Referência', 'Diferença'),
+      labels,
+      ticks: data.dates.map(data.dates.length > 120 ? monthly : short),
+      growth: { head: ['Data', 'Carteira', 'Só em BTC', 'Diferença'], rows: rows((i) => [formatCurrency(data.value[i]), formatCurrency(data.onlyBtc[i]), formatCurrencyDelta(data.value[i] - data.onlyBtc[i])]) },
+      result: { head: ['Data', 'Resultado do dia', 'Acumulado'], rows: rows((i) => [formatCurrencyDelta(data.dailyResult[i]), formatCurrency(data.result[i])]) },
+      btc: { head: ['Data', 'BTC/USDT', 'Banda inferior', 'Banda superior'], rows: rows((i) => [data.btc.price, data.btc.lo, data.btc.hi].map((s) => formatWhole(s[i]))) },
     };
   }, [data]);
-
-  const vol = data.volatility;
 
   return (
     <div ref={root} className="view">
       <div className="strip rv">
-        <KpiCard hidden={!show('valor-total')} label="Valor total" value={formatCurrency(total)} trend={data.totalProfit >= 0 ? 'up' : 'down'} sub={formatPercentDelta(data.totalProfitPercent)} spark={tail(data.historical)} />
-        <KpiCard hidden={!show('lucro-realizado')} label="Lucro realizado" value={formatCurrency(profit)} trend={data.totalProfit >= 0 ? 'up' : 'down'} sub={`Retorno ${formatPercent(data.totalProfitPercent)}`} spark={tail(data.trading)} />
-        <KpiCard hidden={!show('ativos')} label="Ativos" value={String(data.assets.length)} sub={`Em ${data.sectors.length} setores`} />
-        <KpiCard hidden={!show('performance')} label="Performance (1 ano)" value={formatPercentDelta(year.portfolio)} trend={year.portfolio >= year.benchmark ? 'up' : 'down'} sub={`Benchmark ${formatPercentDelta(year.benchmark)}`} />
+        <KpiCard hidden={!show('valor-total')} label="Valor total" value={formatCurrency(totalShown)} trend={data.change >= 0 ? 'up' : 'down'} sub={`${formatPercentDelta(data.change)} em ${PERIOD_LABEL[period]}`} spark={data.value} />
+        <KpiCard hidden={!show('lucro-realizado')} label="Lucro realizado" value={formatCurrency(profitShown)} trend={profit >= 0 ? 'up' : 'down'} sub={`Em ${PERIOD_LABEL[period]}`} spark={data.result} />
+        <KpiCard hidden={!show('ativos')} label="Ativos" value={String(data.assetCount)} sub={`Em ${data.sectors.length} setores`} />
+        <KpiCard hidden={!show('performance')} label="Performance (1 ano)" value={formatPercentDelta(year.portfolio)} trend={year.portfolio >= year.benchmark ? 'up' : 'down'} sub={`BTC ${formatPercentDelta(year.benchmark)}`} />
       </div>
 
       <div className="grid-main">
@@ -72,30 +68,33 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
           hidden={!show('crescimento')}
           title="Crescimento patrimonial"
           legend={[
-            { name: 'Portfólio', key: 'main' },
-            { name: 'Benchmark', key: 'ref' },
+            { name: 'Carteira', key: 'main' },
+            { name: 'Só em BTC', key: 'ref' },
           ]}
-          table={daily.growth.table}
+          table={days.growth}
         >
           <div className="chart-box tall reveal-x" key={period}>
-            <TimeChart title="Crescimento patrimonial" labels={daily.growth.labels} ticks={daily.growth.ticks} series={daily.growth.series} gap="Diferença" format={formatCurrency} formatDelta={formatCurrencyDelta} formatAxis={formatCompact} />
+            <TimeChart
+              title="Crescimento patrimonial"
+              labels={days.labels}
+              ticks={days.ticks}
+              series={[
+                { name: 'Carteira', values: data.value, main: true },
+                { name: 'Só em BTC', values: data.onlyBtc },
+              ]}
+              gap="Diferença"
+              format={formatCurrency}
+              formatDelta={formatCurrencyDelta}
+              formatAxis={formatCompact}
+            />
           </div>
         </Panel>
         <div className="col">
-          <Panel index={2} hidden={!show('setores')} title="Distribuição por setor" table={{ head: ['Setor', 'Valor', 'Parte'], rows: data.sectors.map((x) => [x.sector, formatCurrency(x.value), formatPercent(x.percentage)]) }}>
-            <Donut
-              title="Distribuição por setor"
-              center={{ value: String(data.sectors.length), label: 'setores' }}
-              slices={data.sectors.map((x) => ({ name: x.sector, share: x.percentage, value: formatCurrency(x.value) }))}
-            />
+          <Panel index={2} hidden={!show('setores')} title="Distribuição por setor" table={partsTable('Setor', data.sectors)}>
+            <Donut title="Distribuição por setor" center={{ value: String(data.sectors.length), label: 'setores' }} slices={slices(data.sectors)} />
           </Panel>
-          <Panel index={3} hidden={!show('circulos')} title="Composição em camadas" table={{ head: ['Camada', 'Valor', 'Parte'], rows: data.layers.map((l) => [l.name, formatCurrency(l.value), `${l.percentage}%`]) }}>
-            <Donut
-              shape="rings"
-              title="Composição em camadas"
-              center={{ value: formatCompact(data.totalCurrent), label: 'R$ total' }}
-              slices={data.layers.map((l) => ({ name: l.name, share: l.percentage, value: formatCurrency(l.value) }))}
-            />
+          <Panel index={3} hidden={!show('composicao')} title="Composição da carteira" table={partsTable('Ativo', data.composition)}>
+            <Donut shape="rings" title="Composição da carteira" center={{ value: String(data.assetCount), label: 'ativos' }} slices={slices(data.composition)} />
           </Panel>
         </div>
       </div>
@@ -103,20 +102,36 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
       <div className="grid-main">
         <Panel
           index={1}
-          title="Operações intraday"
+          hidden={!show('operacoes')}
+          title="Resultado das operações"
           legend={[
-            { name: 'Trading', key: 'main' },
-            { name: 'Referência', key: 'ref' },
+            { name: 'Acumulado', key: 'main' },
+            { name: 'Ganho do dia', key: 'up' },
+            { name: 'Perda do dia', key: 'down' },
           ]}
-          table={daily.trading.table}
+          table={days.result}
         >
           <div className="chart-box tall reveal-x" key={period}>
-            <TimeChart title="Operações intraday" labels={daily.trading.labels} ticks={daily.trading.ticks} series={daily.trading.series} gap="Diferença" gapPane format={formatCurrency} formatDelta={formatCurrencyDelta} formatAxis={formatCompact} />
+            <TimeChart
+              title="Resultado das operações"
+              labels={days.labels}
+              ticks={days.ticks}
+              series={[{ name: 'Acumulado', values: data.result, main: true }]}
+              columns={{ name: 'Resultado do dia', values: data.dailyResult }}
+              format={formatCurrency}
+              formatDelta={formatCurrencyDelta}
+              formatAxis={formatCompact}
+            />
           </div>
         </Panel>
-        <Panel index={2} hidden={!show('volume')} title="Volume por ativo">
-          <RankBars rows={data.assets.map((a) => ({ name: a.symbol, note: a.name, amount: a.quantity, value: `${formatWhole(a.quantity)} un.` }))} />
-        </Panel>
+        <div className="col">
+          <Panel index={2} hidden={!show('capital')} title="Uso do capital" table={partsTable('Camada', data.capital)}>
+            <Allocation total={data.total} layers={data.capital} notes={['Ativos comprados', 'Esperando execução', 'Em USDT, pronto para operar']} />
+          </Panel>
+          <Panel index={3} hidden={!show('volume')} title={`Volume por ativo em ${PERIOD_LABEL[period]}`}>
+            <RankBars rows={data.volume.map((v) => ({ name: v.symbol, note: v.pair, amount: v.value, value: formatCurrencyShort(v.value) }))} />
+          </Panel>
+        </div>
       </div>
 
       <div className="strip small rv">
@@ -128,23 +143,24 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
       <div className="grid-half">
         <Panel
           index={1}
-          title="Análise de volatilidade"
+          hidden={!show('volatilidade')}
+          title="Volatilidade do BTC"
           legend={[
-            { name: 'Volatilidade', key: 'main' },
-            { name: 'Banda ±8', key: 'band' },
+            { name: 'BTC/USDT', key: 'main' },
+            { name: 'Banda de 20 dias', key: 'band' },
           ]}
-          table={{ head: ['Período', 'Volatilidade', 'Mínimo da banda', 'Máximo da banda'], rows: vol.map((v) => [v.time, formatDecimal(v.value), formatDecimal(v.lowerBand), formatDecimal(v.upperBand)]) }}
+          table={days.btc}
         >
           <div className="chart-box reveal-x" key={period}>
             <TimeChart
-              title="Análise de volatilidade"
-              labels={vol.map((v) => `Período ${v.time}`)}
-              ticks={vol.map((v) => String(v.time))}
-              series={[{ name: 'Volatilidade', values: vol.map((v) => v.value), main: true }]}
-              band={{ name: 'Banda ±8', lo: vol.map((v) => v.lowerBand), hi: vol.map((v) => v.upperBand) }}
-              format={formatDecimal}
-              formatDelta={(v) => `${v > 0 ? '+' : ''}${formatDecimal(v)}`}
-              formatAxis={formatWhole}
+              title="Volatilidade do BTC"
+              labels={days.labels}
+              ticks={days.ticks}
+              series={[{ name: 'BTC/USDT', values: data.btc.price, main: true }]}
+              band={{ name: 'Banda', lo: data.btc.lo, hi: data.btc.hi }}
+              format={usdt}
+              formatDelta={usdtDelta}
+              formatAxis={formatCompact}
             />
           </div>
         </Panel>
@@ -153,10 +169,10 @@ const DashboardView: React.FC<Props> = ({ data, period, search }) => {
           hidden={!show('comparativa')}
           title="Performance comparativa"
           legend={[
-            { name: 'Portfólio', key: 'box' },
-            { name: 'Benchmark', key: 'mark' },
+            { name: 'Carteira', key: 'box' },
+            { name: 'BTC', key: 'mark' },
           ]}
-          table={{ head: ['Janela', 'Portfólio', 'Benchmark', 'Diferença (p.p.)'], rows: data.performance.map((p) => [p.period, formatPercent(p.portfolio), formatPercent(p.benchmark), formatDecimal(p.portfolio - p.benchmark)]) }}
+          table={{ head: ['Janela', 'Carteira', 'BTC', 'Diferença (p.p.)'], rows: data.performance.map((p) => [p.period, formatPercent(p.portfolio), formatPercent(p.benchmark), formatDecimal(p.portfolio - p.benchmark)]) }}
         >
           <div className="chart-box">
             <PerformanceColumns data={data.performance} />

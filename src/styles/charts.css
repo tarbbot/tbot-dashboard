@@ -3,6 +3,8 @@
 .key.main { background: var(--acc); }
 .key.band { height: 10px; background: rgba(54, 224, 238, 0.22); }
 .key.box { width: 10px; height: 10px; background: var(--acc); }
+.key.up, .key.down { width: 8px; height: 10px; background: var(--up); }
+.key.down { background: var(--down); }
 .key.mark { height: 2px; background: var(--ink); }
 
 /* ---------- tooltip ---------- */
@@ -45,13 +47,15 @@
 
 /* ---------- performance columns ---------- */
 .cols { position: absolute; inset: 0; display: flex; flex-direction: column; }
-.cols-plot { position: relative; flex: 1; margin-right: 46px; border-bottom: 1px solid var(--line); }
+.cols-plot { position: relative; flex: 1; margin-right: 46px; }
 .cols-grid { position: absolute; left: 0; right: 0; height: 1px; background: #161a1e; }
+.cols-grid.zero { background: var(--line2); }
 .cols-grid span { position: absolute; left: calc(100% + 10px); top: -7px; font: 500 11px/14px var(--mono); color: var(--mute); }
 .cols ul { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .cols li { position: relative; transition: opacity 0.2s; }
 .cols li.dim { opacity: 0.45; }
-.col-bar { position: absolute; bottom: 0; left: 50%; width: 24px; margin-left: -12px; background: var(--acc); border-radius: 4px 4px 0 0; transform-origin: bottom; transition: height 0.5s var(--ez); }
+.col-bar { position: absolute; left: 50%; width: 24px; margin-left: -12px; background: var(--acc); border-radius: 4px 4px 0 0; transform-origin: bottom; transition: height 0.5s var(--ez); }
+.col-bar.loss { border-radius: 0 0 4px 4px; }
 .cols li i { position: absolute; left: 50%; width: 40px; height: 2px; margin: 0 0 -1px -20px; background: var(--ink); outline: 2px solid var(--bg2); transition: bottom 0.5s var(--ez); }
 .cols li b { position: absolute; left: 0; right: 0; margin-bottom: 7px; text-align: center; font: 500 12px/1 var(--mono); color: var(--ink); }
 .cols .tip { top: 4px; }
@@ -83,16 +87,17 @@
 .slice-fill { stroke: var(--c); stroke-width: 34; animation: sweep 0.8s var(--ez) backwards; }
 .slice.on .slice-fill { stroke-width: 42; }
 .slice.dim .slice-fill { opacity: 0.35; }
-.rings .slice-fill { stroke-width: 12; }
-.rings .slice.on .slice-fill { stroke-width: 15; }
-.slice-track { stroke: var(--line); stroke-width: 12; }
+.rings .slice-fill { stroke-width: 8; }
+.rings .slice.on .slice-fill { stroke-width: 11; }
+.slice-track { stroke: var(--line); stroke-width: 8; }
 @keyframes sweep { from { stroke-dasharray: 0 var(--around); } }
 .donut-mid { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 5px; text-align: center; pointer-events: none; }
 .donut-mid b { font: 400 27px/1 var(--sans); letter-spacing: -0.02em; }
 .donut-mid span, .donut-mid em { font: 500 11px/1.1 var(--mono); font-style: normal; color: var(--mute); }
 .donut-mid span { color: var(--ink2); }
 .rings .donut-mid { gap: 3px; }
-.rings .donut-mid b { font-size: 19px; }
+.rings .donut-mid b { font-size: 15px; }
+.rings .donut-mid span { font-size: 10px; }
 .donut ul { display: grid; }
 .donut li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: baseline; gap: 2px 9px; padding: 6px 0; transition: opacity 0.2s; }
 .donut li + li { border-top: 1px solid var(--line); }
@@ -101,6 +106,26 @@
 .donut li span { font: 500 13px/1.2 var(--sans); }
 .donut li b { font: 500 13px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
 .donut li em { grid-column: 2 / -1; font: 500 11px/1.2 var(--mono); font-style: normal; color: var(--mute); }
+
+/* ---------- one whole in layers ---------- */
+.alloc { display: grid; gap: 16px; }
+.alloc-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.alloc-total b { font: 400 26px/1 var(--sans); letter-spacing: -0.02em; }
+.alloc-total span { font: 500 12px var(--mono); color: var(--mute); }
+.alloc-bar { display: flex; gap: 2px; height: 28px; }
+.alloc-bar div { display: flex; align-items: center; min-width: 4px; flex-basis: 0; padding-left: 0; border-radius: 4px; overflow: hidden; font: 500 12px var(--mono); transition: flex-grow 0.5s var(--ez), opacity 0.2s; text-indent: 10px; }
+.l1 { background: var(--acc); color: var(--acc-ink); }
+.l2 { background: var(--acc-2); color: var(--acc-ink); }
+.l3 { background: var(--acc-3); color: var(--ink); }
+.alloc ul { display: grid; }
+.alloc li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font: 500 13px var(--mono); transition: opacity 0.2s; }
+.alloc li + li { border-top: 1px solid var(--line); }
+.alloc li i { width: 10px; height: 10px; border-radius: 2px; }
+.alloc li span { flex: 1; font: 500 14px var(--sans); }
+.alloc li small { display: block; margin-top: 3px; font: 500 11px/1.2 var(--mono); color: var(--mute); }
+.alloc li em { font-style: normal; color: var(--mute); }
+.alloc li b { min-width: 40px; text-align: right; font-weight: 500; }
+.alloc .dim { opacity: 0.4; }
 
 @media (max-width: 767px) {
   .chart-box { height: 250px; }

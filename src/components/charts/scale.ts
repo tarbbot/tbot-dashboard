@@ -5,7 +5,7 @@ export const niceTicks = (lo: number, hi: number, count: number): number[] => {
   const pow = Math.pow(10, Math.floor(Math.log10(raw)));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw)!;
   const out: number[] = [];
-  for (let i = Math.ceil(lo / step); i * step <= hi; i++) out.push(i * step);
+  for (let i = Math.ceil(lo / step); i * step <= hi; i++) out.push(i * step || 0) /* never -0 */;
   return out;
 };
 

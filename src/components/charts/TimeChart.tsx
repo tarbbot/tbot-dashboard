@@ -14,7 +14,7 @@ interface Props {
   series: Series[];
   band?: { name: string; lo: number[]; hi: number[] };
   gap?: string; // name of (first series - second series): shaded between the lines
-  gapPane?: boolean; // also draws that difference as columns under the plot
+  columns?: { name: string; values: number[] }; // gains and losses of each moment, drawn under the plot
   format: (v: number) => string;
   formatDelta: (v: number) => string;
   formatAxis: (v: number) => string;
@@ -23,7 +23,7 @@ interface Props {
 const AXIS_W = 82;
 const AXIS_H = 26;
 const TOP = 10;
-const PANE = 0.24; // share of the height taken by the difference columns
+const PANE = 0.24; // share of the height taken by the columns
 
 const useSize = () => {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +43,7 @@ const useSize = () => {
 
 // Lines over time, read like a trading terminal: values on the right with the last one tagged, a crosshair
 // that follows the pointer or the arrow keys, and a drag that measures the change between two moments.
-const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, gapPane, format, formatDelta, formatAxis }) => {
+const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, columns, format, formatDelta, formatAxis }) => {
   const [box, { w, h }] = useSize();
   const [at, setAt] = useState<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
@@ -74,11 +74,11 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
 
   const plotW = Math.max(1, w - AXIS_W);
   const bottom = Math.max(TOP + 1, h - AXIS_H);
-  const paneH = gapPane && diff ? Math.round((bottom - TOP) * PANE) : 0;
+  const paneH = columns ? Math.round((bottom - TOP) * PANE) : 0;
   const plotB = bottom - (paneH ? paneH + 14 : 0);
 
   const [lo, hi] = paddedExtent([...series.flatMap((s) => s.values), ...(band ? [...band.lo, ...band.hi] : [])]);
-  const inset = gapPane ? 10 : 5; // room for half a column, or half a marker, at both ends
+  const inset = columns ? 10 : 5; // room for half a column, or half a marker, at both ends
   const x = (i: number) => inset + (i / Math.max(1, n - 1)) * (plotW - 2 * inset);
   const y = (v: number) => plotB - ((v - lo) / (hi - lo)) * (plotB - TOP);
   const line = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
@@ -101,7 +101,7 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
   const every = Math.max(1, Math.ceil((n - 1) / Math.max(2, Math.floor(plotW / 92))));
   const xTicks = Array.from({ length: n }, (_, i) => i).filter((i) => i % every === 0 && x(i) < plotW - 24);
 
-  const peak = diff ? Math.max(...diff.map(Math.abs)) || 1 : 1;
+  const peak = columns ? Math.max(...columns.values.map(Math.abs)) || 1 : 1;
   const zero = bottom - paneH / 2;
   const colW = Math.max(1, Math.min(14, (plotW - 2 * inset) / n - 2));
 
@@ -200,8 +200,8 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
           <line className="tc-axis" x1="0" x2={w} y1={bottom} y2={bottom} />
 
           {band && <path className="tc-band" d={between(band.hi, band.lo)} />}
-          {diff && ref && !gapPane && <path className="tc-band" d={between(main.values, ref.values)} />}
-          {!band && (!diff || gapPane) && <path d={`${line(main.values)}L${x(last)} ${plotB}L${x(0)} ${plotB}Z`} fill={`url(#${id}w)`} />}
+          {diff && ref && <path className="tc-band" d={between(main.values, ref.values)} />}
+          {!band && !diff && <path d={`${line(main.values)}L${x(last)} ${plotB}L${x(0)} ${plotB}Z`} fill={`url(#${id}w)`} />}
 
           {measuring && <rect className="tc-span" x={x(a!)} width={x(b!) - x(a!)} y="0" height={bottom} />}
 
@@ -212,14 +212,15 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
             ))}
           <path className="tc-line main" d={line(main.values)} />
 
-          {paneH > 0 && diff && (
+          {paneH > 0 && columns && (
             <g>
               <line className="tc-axis" x1="0" x2={w} y1={plotB + 7} y2={plotB + 7} />
               <line className="tc-grid" x1="0" x2={plotW} y1={zero} y2={zero} />
               <text className="tc-tick" x={plotW + 10} y={zero} dy="0.35em">
                 0
               </text>
-              {diff.map((d, i) => {
+              {columns.values.map((d, i) => {
+                if (!d) return null;
                 const size = Math.max(1, (Math.abs(d) / peak) * (paneH / 2 - 3));
                 return <rect key={i} className={d >= 0 ? 'tc-up' : 'tc-down'} opacity={at === null || (i >= a! && i <= b!) ? 1 : 0.4} x={x(i) - colW / 2} width={colW} y={d >= 0 ? zero - size : zero} height={size} />;
               })}
@@ -267,6 +268,12 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
               </b>
             </div>
           )}
+          {columns && !measuring && (
+            <div className="tip-row sum">
+              <span>{columns.name}</span>
+              <b className={columns.values[at] >= 0 ? 'up' : 'down'}>{formatDelta(columns.values[at])}</b>
+            </div>
+          )}
           {diff && !measuring && (
             <div className="tip-row sum">
               <span>{gap}</span>
@@ -274,7 +281,7 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, g
             </div>
           )}
           {!measuring && <div className="tip-hint">Arraste para medir um trecho</div>}
-          {measuring && (
+          {measuring && !columns && (
             <div className="tip-row sum">
               <span>Variação</span>
               <b>{main.values[a!] ? `${(((main.values[b!] - main.values[a!]) / Math.abs(main.values[a!])) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })}%` : '–'}</b>

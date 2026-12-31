@@ -11,5 +11,6 @@ export const formatCurrencyDelta = (value: number): string => signed(value, brl.
 export const formatDecimal = (value: number): string => one.format(value);
 export const formatWhole = (value: number): string => whole.format(value);
 export const formatCompact = (value: number): string => compact.format(value);
+export const formatCurrencyShort = (value: number): string => `R$ ${compact.format(value)}`;
 export const formatPercent = (value: number): string => `${one.format(value)}%`;
 export const formatPercentDelta = (value: number): string => signed(value, `${one.format(value)}%`);
