@@ -1,13 +1,7 @@
 import React from 'react';
 import PortfolioDashboard from './PortfolioDashboard';
-import AuthGuard from './AuthGuard';
 
-const App: React.FC = () => {
-  return (
-    <AuthGuard>
-      <PortfolioDashboard />
-    </AuthGuard>
-  );
-};
+// Access is checked before this code is served: netlify/edge-functions/gate.js
+const App: React.FC = () => <PortfolioDashboard />;
 
 export default App;
