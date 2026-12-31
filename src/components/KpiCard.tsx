@@ -1,5 +1,6 @@
 import React from 'react';
 import { IconArrowDown, IconArrowUp } from './icons';
+import MockTag, { useMocked } from './MockTag';
 
 interface Props {
   label: string;
@@ -24,7 +25,10 @@ const Spark: React.FC<{ data: number[] }> = ({ data }) => {
 
 const KpiCard: React.FC<Props> = ({ label, value, sub, trend = 'flat', spark, hidden }) => (
   <div className={`kpi ${hidden ? 'is-hidden' : ''}`}>
-    <div className="kpi-label">{label}</div>
+    <div className="kpi-label">
+      {label}
+      {useMocked() && <MockTag />}
+    </div>
     <div className="kpi-value">{value}</div>
     <div className={`kpi-sub ${trend}`}>
       {trend === 'up' && <IconArrowUp />}

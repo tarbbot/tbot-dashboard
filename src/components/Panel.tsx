@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import MockTag, { useMocked } from './MockTag';
 
 export interface PanelTable {
   head: string[];
@@ -13,6 +14,8 @@ interface Props {
   title: string;
   legend?: LegendItem[];
   table?: PanelTable; // the same data as the chart, to read as text
+  note?: string; // what the reader needs to know about the figures
+  real?: boolean; // comes from the exchange even when the rest of the page is made up
   hidden?: boolean;
   index?: number;
   className?: string;
@@ -20,12 +23,16 @@ interface Props {
 }
 
 // The one container every chart uses: a flat block with a header strip, the legend and a table view.
-const Panel: React.FC<Props> = ({ title, legend, table, hidden, index = 0, className = '', children }) => {
+const Panel: React.FC<Props> = ({ title, legend, table, note, real, hidden, index = 0, className = '', children }) => {
   const [asTable, setAsTable] = useState(false);
+  const mocked = useMocked(real);
   return (
     <section className={`panel rv ${hidden ? 'is-hidden' : ''} ${className}`} style={{ ['--i' as string]: index }} aria-label={title}>
       <header className="panel-head">
-        <h2>{title}</h2>
+        <h2>
+          {title}
+          {mocked && <MockTag />}
+        </h2>
         {legend && !asTable && (
           <ul className="legend">
             {legend.map((l) => (
@@ -70,6 +77,7 @@ const Panel: React.FC<Props> = ({ title, legend, table, hidden, index = 0, class
           </div>
         )}
       </div>
+      {note && <p className="panel-note">{note}</p>}
     </section>
   );
 };

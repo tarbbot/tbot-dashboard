@@ -1,11 +1,12 @@
 import React from 'react';
 import ZMark from './ZMark';
-import { IconAnalytics, IconClose, IconDashboard, IconMarkets, IconPortfolio, IconReports, IconSettings } from './icons';
+import { IconAnalytics, IconClose, IconDashboard, IconLive, IconMarkets, IconPortfolio, IconReports, IconSettings } from './icons';
 
-export type ModuleId = 'dashboard' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'settings';
+export type ModuleId = 'dashboard' | 'execution' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'settings';
 
 export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }> }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
+  { id: 'execution', label: 'Execução', Icon: IconLive },
   { id: 'portfolio', label: 'Portfolio', Icon: IconPortfolio },
   { id: 'analytics', label: 'Analytics', Icon: IconAnalytics },
   { id: 'markets', label: 'Mercados', Icon: IconMarkets },
@@ -15,12 +16,13 @@ export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: num
 
 interface Props {
   active: ModuleId;
+  source: string; // where the dashboard's figures come from
   onSelect: (id: ModuleId) => void;
   open: boolean;
   onClose: () => void;
 }
 
-const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
+const Sidebar: React.FC<Props> = ({ active, source, onSelect, open, onClose }) => (
   <>
     {open && <div className="scrim" onClick={onClose} aria-hidden="true" />}
     <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Navegação principal">
@@ -59,10 +61,12 @@ const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
         ))}
       </nav>
 
-      <div className="side-foot">
-        <span className="dot" aria-hidden="true" />
-        <span>Ambiente de demonstração</span>
-      </div>
+      {active === 'dashboard' && (
+        <div className="side-foot">
+          <span className="dot" aria-hidden="true" />
+          <span>{source}</span>
+        </div>
+      )}
     </aside>
   </>
 );

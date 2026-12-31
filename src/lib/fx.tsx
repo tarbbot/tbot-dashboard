@@ -4,7 +4,7 @@ export const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Adds `.in` to every `.rv` inside the root once it enters the viewport (once).
-export const useReveal = (root: React.RefObject<HTMLElement | null>) => {
+export const useReveal = (root: React.RefObject<HTMLElement | null>, ready = true) => {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -25,5 +25,5 @@ export const useReveal = (root: React.RefObject<HTMLElement | null>) => {
     );
     targets.forEach((n) => io.observe(n));
     return () => io.disconnect();
-  }, [root]);
+  }, [root, ready]);
 };
