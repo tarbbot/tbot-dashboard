@@ -5,6 +5,7 @@ import { useOutsideClose } from '../hooks/useOutsideClose';
 import { IconBell, IconChevron, IconLogout, IconMessage, IconSearch, IconSettings, IconUser } from './icons';
 
 interface Props {
+  demo: boolean; // the search, the period and the notice belong to the demo dashboard
   search: string;
   onSearch: (v: string) => void;
   period: Period;
@@ -22,7 +23,7 @@ const readUser = (): string => {
   }
 };
 
-const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu }) => {
+const Topbar: React.FC<Props> = ({ demo, search, onSearch, period, onPeriod, onMenu }) => {
   const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
@@ -49,77 +50,81 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
         <i />
       </button>
 
-      <div className="search" ref={searchRef} role="search">
-        <IconSearch className="search-ico" />
-        <input
-          type="text"
-          name="q"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Pesquisar componentes…"
-          aria-label="Pesquisar componentes"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onKeyDown={(e) => {
-            if (!suggestions.length) return;
-            if (e.key === 'ArrowDown') {
-              e.preventDefault();
-              setSIdx((i) => (i + 1) % suggestions.length);
-            } else if (e.key === 'ArrowUp') {
-              e.preventDefault();
-              setSIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
-            } else if (e.key === 'Enter') {
-              onSearch(suggestions[sIdx].name);
-              setFocused(false);
-            }
-          }}
-        />
-        {search && (
-          <button type="button" className="search-clear" onClick={() => onSearch('')} aria-label="Limpar pesquisa">
-            ×
-          </button>
-        )}
-        {focused && suggestions.length > 0 && (
-          <ul className="nav-pop suggest" role="listbox">
-            {suggestions.map((s, i) => (
-              <li key={s.id} role="option" aria-selected={i === sIdx}>
-                <button
-                  type="button"
-                  className={i === sIdx ? 'on' : ''}
-                  onMouseEnter={() => setSIdx(i)}
-                  onClick={() => {
-                    onSearch(s.name);
-                    setFocused(false);
-                  }}
-                >
-                  <b>{s.name}</b>
-                  <span>{s.keywords.join(', ')}</span>
-                </button>
-              </li>
+      {demo && (
+        <>
+          <div className="search" ref={searchRef} role="search">
+            <IconSearch className="search-ico" />
+            <input
+              type="text"
+              name="q"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Pesquisar componentes…"
+              aria-label="Pesquisar componentes"
+              value={search}
+              onChange={(e) => onSearch(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onKeyDown={(e) => {
+                if (!suggestions.length) return;
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSIdx((i) => (i + 1) % suggestions.length);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
+                } else if (e.key === 'Enter') {
+                  onSearch(suggestions[sIdx].name);
+                  setFocused(false);
+                }
+              }}
+            />
+            {search && (
+              <button type="button" className="search-clear" onClick={() => onSearch('')} aria-label="Limpar pesquisa">
+                ×
+              </button>
+            )}
+            {focused && suggestions.length > 0 && (
+              <ul className="nav-pop suggest" role="listbox">
+                {suggestions.map((s, i) => (
+                  <li key={s.id} role="option" aria-selected={i === sIdx}>
+                    <button
+                      type="button"
+                      className={i === sIdx ? 'on' : ''}
+                      onMouseEnter={() => setSIdx(i)}
+                      onClick={() => {
+                        onSearch(s.name);
+                        setFocused(false);
+                      }}
+                    >
+                      <b>{s.name}</b>
+                      <span>{s.keywords.join(', ')}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="seg" role="group" aria-label="Período">
+            {PERIODS.map((p) => (
+              <button key={p} type="button" className={p === period ? 'on' : ''} aria-pressed={p === period} onClick={() => onPeriod(p)}>
+                {p}
+              </button>
             ))}
-          </ul>
-        )}
-      </div>
+          </div>
+          <select className="period-select" aria-label="Período" value={period} onChange={(e) => onPeriod(e.target.value as Period)}>
+            {PERIODS.map((p) => (
+              <option key={p} value={p}>
+                {PERIOD_LABEL[p]}
+              </option>
+            ))}
+          </select>
 
-      <div className="seg" role="group" aria-label="Período">
-        {PERIODS.map((p) => (
-          <button key={p} type="button" className={p === period ? 'on' : ''} aria-pressed={p === period} onClick={() => onPeriod(p)}>
-            {p}
-          </button>
-        ))}
-      </div>
-      <select className="period-select" aria-label="Período" value={period} onChange={(e) => onPeriod(e.target.value as Period)}>
-        {PERIODS.map((p) => (
-          <option key={p} value={p}>
-            {PERIOD_LABEL[p]}
-          </option>
-        ))}
-      </select>
-
-      <span className="demo-chip" title="Os valores exibidos são simulados">
-        Dados de demonstração
-      </span>
+          <span className="demo-chip" title="Os valores exibidos são simulados">
+            Dados de demonstração
+          </span>
+        </>
+      )}
 
       <div className="topbar-actions">
         <div ref={bellRef} className="pop-anchor">

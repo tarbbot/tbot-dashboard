@@ -242,3 +242,10 @@ O dashboard só é servido a quem entrou em https://znit.io. A verificação rod
 - Variável `SESSION_SECRET` no Netlify, com o mesmo valor do site da landing. Sem ela, ninguém entra.
 - `/logout` encerra a sessão nos dois sites.
 - Testes: `npm run test:gate`. Em `npm start` não há verificação.
+
+## Execução ao vivo
+
+A página **Execução** mostra o que o robô está fazendo na Binance, como o `tbot-testnet-dashboard`, e permite descartar o experimento atual e abrir outro. Preço, livro e candles vêm direto da Binance, no navegador. Saldos, ordens e experimentos vêm de `/api/live/*` (`netlify/edge-functions/live.js`), que confere a sessão e repassa para `serverless-live-execution-api`, no repositório `tbot-lambda-collection`.
+
+- Variáveis no Netlify, escopo Functions: `LIVE_API_URL` e `LIVE_API_KEY`. Sem elas, a página avisa que a execução não está conectada.
+- Local: `npm run local:demo` em `serverless-live-execution-api` e `npm start` aqui (`src/setupProxy.js` liga os dois).
