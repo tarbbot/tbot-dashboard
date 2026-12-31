@@ -1,15 +1,13 @@
-import React, { useEffect, useRef } from 'react';
-import { PortfolioData, Period, SectorPoint } from '../data/portfolio';
+import React, { useMemo, useRef } from 'react';
+import { HistoryPoint, PortfolioData, Period } from '../data/portfolio';
 import { matches, SEARCHABLE } from '../data/searchable';
 import { useCountUp } from '../hooks/useCountUp';
-import { reducedMotion, useReveal } from '../lib/fx';
-import { formatCurrency, formatPercent } from '../lib/format';
-import AreaPair from './charts/AreaPair';
-import { PerformanceBars, VolumeBars } from './charts/BarCharts';
-import { C } from './charts/kit';
-import LayerRings from './charts/LayerRings';
-import SectorDonut from './charts/SectorDonut';
-import VolatilityChart from './charts/VolatilityChart';
+import { useReveal } from '../lib/fx';
+import { formatCompact, formatCurrency, formatCurrencyDelta, formatDecimal, formatPercent, formatPercentDelta, formatWhole } from '../lib/format';
+import Allocation from './charts/Allocation';
+import PerformanceColumns from './charts/PerformanceColumns';
+import RankBars from './charts/RankBars';
+import TimeChart from './charts/TimeChart';
 import KpiCard from './KpiCard';
 import Panel from './Panel';
 
@@ -20,140 +18,139 @@ interface Props {
 }
 
 const tail = (a: { value: number }[], n = 28) => a.slice(-n).map((x) => x.value);
+const full = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const short = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const monthly = (d: Date) => d.toLocaleDateString('pt-BR', { month: '2-digit', year: '2-digit' });
 
 const DashboardView: React.FC<Props> = ({ data, period, search }) => {
   const root = useRef<HTMLDivElement>(null);
   useReveal(root);
-
-  // Panels scrolled out of view stop animating (their light beams keep running otherwise).
-  useEffect(() => {
-    const el = root.current;
-    if (!el || reducedMotion() || !('IntersectionObserver' in window)) return;
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)),
-      { rootMargin: '120px 0px' }
-    );
-    el.querySelectorAll('.panel').forEach((n) => io.observe(n));
-    return () => io.disconnect();
-  }, []);
 
   const show = (id: string) => {
     const item = SEARCHABLE.find((s) => s.id === id);
     return !item || matches(item, search);
   };
 
-  const total = useCountUp(data.totalCurrent, 1500, 100);
-  const profit = useCountUp(data.totalProfit, 1500, 200);
-  const assets = useCountUp(data.assets.length, 1200, 300);
-  const perf = useCountUp(2.3, 1200, 400);
-  const sectors: SectorPoint[] = data.sectors;
+  const total = useCountUp(data.totalCurrent, 900);
+  const profit = useCountUp(data.totalProfit, 900, 80);
+  const year = data.performance.find((p) => p.period === '1Y')!;
+
+  // Everything the two daily charts need, in the shape they read.
+  const daily = useMemo(() => {
+    const pair = (points: HistoryPoint[], main: string, ref: string, gap: string) => ({
+      labels: points.map((p) => full(p.date)),
+      ticks: points.map((p) => (points.length > 120 ? monthly(p.date) : short(p.date))),
+      series: [
+        { name: main, values: points.map((p) => p.value), main: true },
+        { name: ref, values: points.map((p) => p.benchmark) },
+      ],
+      table: {
+        head: ['Data', main, ref, gap],
+        rows: points.map((p) => [full(p.date), formatCurrency(p.value), formatCurrency(p.benchmark), formatCurrencyDelta(p.value - p.benchmark)]).reverse(),
+      },
+    });
+    return {
+      growth: pair(data.historical, 'Portfólio', 'Benchmark', 'Diferença'),
+      trading: pair(data.trading, 'Trading', 'Referência', 'Diferença'),
+    };
+  }, [data]);
+
+  const vol = data.volatility;
 
   return (
     <div ref={root} className="view">
-      <div className="grid-kpi">
-        <KpiCard
-          index={0}
-          beam
-          tone="violet"
-          hidden={!show('valor-total')}
-          label="VALOR TOTAL"
-          value={formatCurrency(total)}
-          trend={data.totalProfit >= 0 ? 'up' : 'down'}
-          sub={formatPercent(data.totalProfitPercent)}
-          spark={tail(data.historical)}
-        />
-        <KpiCard
-          index={1}
-          tone="lime"
-          hidden={!show('lucro-realizado')}
-          label="LUCRO REALIZADO"
-          value={formatCurrency(profit)}
-          trend="up"
-          sub={`Rentabilidade: ${data.totalProfitPercent}%`}
-          spark={tail(data.trading)}
-        />
-        <KpiCard
-          index={2}
-          tone="cyan"
-          hidden={!show('ativos')}
-          label="ATIVOS"
-          value={String(Math.round(assets))}
-          sub={`Em ${sectors.length} setores`}
-        />
-        <KpiCard
-          index={3}
-          tone="magenta"
-          hidden={!show('performance')}
-          label="PERFORMANCE (1Y)"
-          value={`+${perf.toFixed(1)}%`}
-          trend="up"
-          sub="vs Benchmark: +28.5%"
-        />
+      <div className="strip rv">
+        <KpiCard hidden={!show('valor-total')} label="Valor total" value={formatCurrency(total)} trend={data.totalProfit >= 0 ? 'up' : 'down'} sub={formatPercentDelta(data.totalProfitPercent)} spark={tail(data.historical)} />
+        <KpiCard hidden={!show('lucro-realizado')} label="Lucro realizado" value={formatCurrency(profit)} trend={data.totalProfit >= 0 ? 'up' : 'down'} sub={`Retorno ${formatPercent(data.totalProfitPercent)}`} spark={tail(data.trading)} />
+        <KpiCard hidden={!show('ativos')} label="Ativos" value={String(data.assets.length)} sub={`Em ${data.sectors.length} setores`} />
+        <KpiCard hidden={!show('performance')} label="Performance (1 ano)" value={formatPercentDelta(year.portfolio)} trend={year.portfolio >= year.benchmark ? 'up' : 'down'} sub={`Benchmark ${formatPercentDelta(year.benchmark)}`} />
       </div>
 
       <div className="grid-main">
-        <div className="col left">
-          <Panel index={4} beam hud tone="cyan" hidden={!show('crescimento')} title="Crescimento Patrimonial" tag="PORTFOLIO × BENCHMARK">
-            <div className="chart-box reveal-x" key={`g-${period}`}>
-              <AreaPair id="growth" data={data.historical} main={{ name: 'Portfolio', color: C.cyan }} bench={{ name: 'Benchmark', color: C.violet }} accent={C.cyan} />
-            </div>
-          </Panel>
-
-          <Panel index={5} tone="magenta" title="Operações Intraday" tag="TRADING × REFERÊNCIA">
-            <div className="chart-box reveal-x" key={`t-${period}`}>
-              <AreaPair id="trade" data={data.trading} main={{ name: 'Trading', color: C.magenta }} bench={{ name: 'Referência', color: C.lime }} accent={C.magenta} />
-            </div>
-          </Panel>
-
-          <div className="grid-tiles">
-            <Panel index={6} tone="lime" className="tile">
-              <div className="kpi-label">VOLUME DIÁRIO</div>
-              <div className="tile-value">R$ 2.8M</div>
-              <div className="kpi-sub up">
-                <span>+12.5% vs ontem</span>
-              </div>
-            </Panel>
-            <Panel index={7} tone="cyan" className="tile">
-              <div className="kpi-label">POSIÇÕES ATIVAS</div>
-              <div className="tile-value">18</div>
-              <div className="kpi-sub flat">
-                <span>3 abertas hoje</span>
-              </div>
-            </Panel>
-            <Panel index={8} tone="violet" className="tile">
-              <div className="kpi-label">TAXA DE ACERTO</div>
-              <div className="tile-value">68.5%</div>
-              <div className="kpi-sub flat">
-                <span>Últimos 30 dias</span>
-              </div>
-            </Panel>
+        <Panel
+          index={1}
+          hidden={!show('crescimento')}
+          title="Crescimento patrimonial"
+          legend={[
+            { name: 'Portfólio', key: 'main' },
+            { name: 'Benchmark', key: 'ref' },
+          ]}
+          table={daily.growth.table}
+        >
+          <div className="chart-box tall reveal-x" key={period}>
+            <TimeChart title="Crescimento patrimonial" labels={daily.growth.labels} ticks={daily.growth.ticks} series={daily.growth.series} gap="Diferença" format={formatCurrency} formatDelta={formatCurrencyDelta} formatAxis={formatCompact} />
           </div>
-        </div>
-
+        </Panel>
         <div className="col">
-          <Panel index={9} tone="violet" hidden={!show('setores')} title="Distribuição por Setor" tag="PERÍODO">
-            <SectorDonut key={`s-${period}`} data={sectors} />
+          <Panel index={2} hidden={!show('circulos')} title="Composição em camadas" table={{ head: ['Camada', 'Valor', 'Parte'], rows: data.layers.map((l) => [l.name, formatCurrency(l.value), `${l.percentage}%`]) }}>
+            <Allocation total={data.totalCurrent} layers={data.layers} />
           </Panel>
-          <Panel index={10} beam tone="magenta" hidden={!show('circulos')} title="Composição em Camadas" tag="ALOCAÇÃO">
-            <LayerRings key={`l-${period}`} layers={data.layers} />
+          <Panel index={3} hidden={!show('setores')} title="Distribuição por setor">
+            <RankBars rows={data.sectors.map((s) => ({ name: s.sector, note: formatCurrency(s.value), amount: s.value, value: formatPercent(s.percentage) }))} />
           </Panel>
         </div>
       </div>
 
-      <div className="grid-bottom">
-        <Panel index={11} tone="cyan" title="Análise de Volatilidade" tag="BANDA ±8">
-          <div className="chart-box reveal-x" key={`v-${period}`}>
-            <VolatilityChart data={data.volatility} />
+      <div className="grid-main">
+        <Panel
+          index={1}
+          title="Operações intraday"
+          legend={[
+            { name: 'Trading', key: 'main' },
+            { name: 'Referência', key: 'ref' },
+          ]}
+          table={daily.trading.table}
+        >
+          <div className="chart-box tall reveal-x" key={period}>
+            <TimeChart title="Operações intraday" labels={daily.trading.labels} ticks={daily.trading.ticks} series={daily.trading.series} gap="Diferença" gapPane format={formatCurrency} formatDelta={formatCurrencyDelta} formatAxis={formatCompact} />
           </div>
         </Panel>
-        <Panel index={12} tone="violet" hidden={!show('comparativa')} title="Performance Comparativa" tag="VS BENCHMARK">
-          <div className="chart-box" key={`p-${period}`}>
-            <PerformanceBars data={data.performance} />
+        <Panel index={2} hidden={!show('volume')} title="Volume por ativo">
+          <RankBars rows={data.assets.map((a) => ({ name: a.symbol, note: a.name, amount: a.quantity, value: `${formatWhole(a.quantity)} un.` }))} />
+        </Panel>
+      </div>
+
+      <div className="strip small rv">
+        <KpiCard label="Volume diário" value="R$ 2,8 mi" trend="up" sub="+12,5% vs ontem" />
+        <KpiCard label="Posições ativas" value="18" sub="3 abertas hoje" />
+        <KpiCard label="Taxa de acerto" value="68,5%" sub="Últimos 30 dias" />
+      </div>
+
+      <div className="grid-half">
+        <Panel
+          index={1}
+          title="Análise de volatilidade"
+          legend={[
+            { name: 'Volatilidade', key: 'main' },
+            { name: 'Banda ±8', key: 'band' },
+          ]}
+          table={{ head: ['Período', 'Volatilidade', 'Mínimo da banda', 'Máximo da banda'], rows: vol.map((v) => [v.time, formatDecimal(v.value), formatDecimal(v.lowerBand), formatDecimal(v.upperBand)]) }}
+        >
+          <div className="chart-box reveal-x" key={period}>
+            <TimeChart
+              title="Análise de volatilidade"
+              labels={vol.map((v) => `Período ${v.time}`)}
+              ticks={vol.map((v) => String(v.time))}
+              series={[{ name: 'Volatilidade', values: vol.map((v) => v.value), main: true }]}
+              band={{ name: 'Banda ±8', lo: vol.map((v) => v.lowerBand), hi: vol.map((v) => v.upperBand) }}
+              format={formatDecimal}
+              formatDelta={(v) => `${v > 0 ? '+' : ''}${formatDecimal(v)}`}
+              formatAxis={formatWhole}
+            />
           </div>
         </Panel>
-        <Panel index={13} tone="lime" hidden={!show('volume')} title="Volume por Ativo" tag="QUANTIDADE">
-          <div className="chart-box" key={`q-${period}`}>
-            <VolumeBars data={data.assets} />
+        <Panel
+          index={2}
+          hidden={!show('comparativa')}
+          title="Performance comparativa"
+          legend={[
+            { name: 'Portfólio', key: 'box' },
+            { name: 'Benchmark', key: 'mark' },
+          ]}
+          table={{ head: ['Janela', 'Portfólio', 'Benchmark', 'Diferença (p.p.)'], rows: data.performance.map((p) => [p.period, formatPercent(p.portfolio), formatPercent(p.benchmark), formatDecimal(p.portfolio - p.benchmark)]) }}
+        >
+          <div className="chart-box">
+            <PerformanceColumns data={data.performance} />
           </div>
         </Panel>
       </div>

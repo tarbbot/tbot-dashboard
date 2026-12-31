@@ -4,13 +4,13 @@ import { IconAnalytics, IconClose, IconDashboard, IconMarkets, IconPortfolio, Ic
 
 export type ModuleId = 'dashboard' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'settings';
 
-export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }>; tint: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard, tint: '139,92,246' },
-  { id: 'portfolio', label: 'Portfolio', Icon: IconPortfolio, tint: '34,230,255' },
-  { id: 'analytics', label: 'Analytics', Icon: IconAnalytics, tint: '182,255,59' },
-  { id: 'markets', label: 'Mercados', Icon: IconMarkets, tint: '255,60,207' },
-  { id: 'reports', label: 'Relatórios', Icon: IconReports, tint: '34,230,255' },
-  { id: 'settings', label: 'Config', Icon: IconSettings, tint: '139,92,246' },
+export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }> }[] = [
+  { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
+  { id: 'portfolio', label: 'Portfolio', Icon: IconPortfolio },
+  { id: 'analytics', label: 'Analytics', Icon: IconAnalytics },
+  { id: 'markets', label: 'Mercados', Icon: IconMarkets },
+  { id: 'reports', label: 'Relatórios', Icon: IconReports },
+  { id: 'settings', label: 'Config', Icon: IconSettings },
 ];
 
 interface Props {
@@ -32,7 +32,7 @@ const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
           <span className="brand-name">
             Znit<i>.io</i>
           </span>
-          <span className="brand-tag">DASHBOARD</span>
+          <span className="brand-tag">Dashboard</span>
         </div>
         <button type="button" className="icon-btn sidebar-close" onClick={onClose} aria-label="Fechar menu">
           <IconClose />
@@ -40,7 +40,6 @@ const Sidebar: React.FC<Props> = ({ active, onSelect, open, onClose }) => (
       </div>
 
       <nav className="nav">
-        <span className="nav-label">Menu</span>
         {MODULES.map(({ id, label, Icon }) => (
           <button
             key={id}

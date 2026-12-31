@@ -16,7 +16,7 @@ Dashboard interativo e moderno para visualização de portfólio de investimento
 
 - React 18
 - TypeScript 5.3
-- Recharts (biblioteca de gráficos)
+- Gráficos próprios em SVG e CSS (`src/components/charts`), sem biblioteca externa
 - React Scripts
 
 ## 🛠️ Instalação

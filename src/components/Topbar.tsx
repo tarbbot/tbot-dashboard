@@ -102,8 +102,7 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
         )}
       </div>
 
-      <div className="seg" role="group" aria-label="Período" style={{ ['--i' as string]: PERIODS.indexOf(period), ['--n' as string]: PERIODS.length }}>
-        <span className="seg-pill" aria-hidden="true" />
+      <div className="seg" role="group" aria-label="Período">
         {PERIODS.map((p) => (
           <button key={p} type="button" className={p === period ? 'on' : ''} aria-pressed={p === period} onClick={() => onPeriod(p)}>
             {p}
@@ -118,8 +117,6 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
         ))}
       </select>
 
-      <div className="spacer" />
-
       <span className="demo-chip" title="Os valores exibidos são simulados">
         Dados de demonstração
       </span>
@@ -128,7 +125,6 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
         <div ref={bellRef} className="pop-anchor">
           <button type="button" className="icon-btn" aria-label="Notificações" aria-expanded={panel === 'notif'} onClick={() => toggle('notif')}>
             <IconBell />
-            <span className="ping" aria-hidden="true" />
           </button>
           {panel === 'notif' && (
             <div className="nav-pop pop empty" role="dialog" aria-label="Notificações">
@@ -171,7 +167,7 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
               <button type="button" role="menuitem" onClick={() => setPanel(null)}>
                 <IconSettings size={18} /> Configurações
               </button>
-              <button type="button" role="menuitem" className="danger" onClick={() => window.location.assign('/logout')}>
+              <button type="button" role="menuitem" onClick={() => window.location.assign('/logout')}>
                 <IconLogout /> Sair
               </button>
             </div>

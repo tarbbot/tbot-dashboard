@@ -1,0 +1,94 @@
+/* ---------- keys: the same small mark in legends and tooltips ---------- */
+.key { flex: none; display: inline-block; width: 14px; height: 2px; background: var(--mute); }
+.key.main { background: var(--acc); }
+.key.band { height: 10px; background: rgba(54, 224, 238, 0.22); }
+.key.box { width: 10px; height: 10px; background: var(--acc); }
+.key.mark { height: 2px; background: var(--ink); }
+
+/* ---------- tooltip ---------- */
+.tip { position: absolute; top: 12px; z-index: 6; display: grid; gap: 7px; min-width: 190px; padding: 11px 13px; background: var(--bg3); border: 1px solid var(--line2); font: 500 12px/1.3 var(--mono); pointer-events: none; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+.tip-title { color: var(--mute); white-space: nowrap; }
+.tip-row { display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.tip-row span { color: var(--ink2); }
+.tip-row b { margin-left: auto; padding-left: 16px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tip-row.sum { padding-top: 7px; border-top: 1px solid var(--line2); }
+.tip-hint { font-size: 11px; color: var(--mute); }
+@media (pointer: coarse) { .tip-hint { display: none; } }
+.tip b.up { color: var(--up); }
+.tip b.down { color: var(--down); }
+
+/* ---------- lines over time ---------- */
+.chart-box { position: relative; height: 280px; }
+.chart-box.tall { height: 100%; min-height: 380px; }
+.tc { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.tc:focus { outline: none; }
+.tc:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; }
+.tc svg { display: block; overflow: visible; }
+.tc-grid { stroke: #161a1e; }
+.tc-axis { stroke: var(--line); }
+.tc-tick, .tc-tag text { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; }
+.tc-tick { fill: var(--mute); }
+.tc-line { fill: none; stroke: var(--mute); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.tc-line.main { stroke: var(--acc); stroke-width: 2; }
+.tc-wash { stop-color: var(--acc); }
+.tc-band { fill: var(--acc); opacity: 0.11; }
+.tc-span { fill: var(--acc); opacity: 0.08; }
+.tc-cross { stroke: var(--ink2); stroke-dasharray: 2 3; opacity: 0.7; }
+.tc-dot { fill: var(--mute); stroke: var(--bg2); stroke-width: 2; }
+.tc-dot.main { fill: var(--acc); }
+.tc-tag rect { fill: var(--line2); }
+.tc-tag text { fill: var(--ink); }
+.tc-tag.main rect { fill: var(--acc); }
+.tc-tag.main text { fill: var(--acc-ink); }
+.tc-up { fill: var(--up); }
+.tc-down { fill: var(--down); }
+
+/* ---------- performance columns ---------- */
+.cols { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.cols-plot { position: relative; flex: 1; margin-right: 46px; border-bottom: 1px solid var(--line); }
+.cols-grid { position: absolute; left: 0; right: 0; height: 1px; background: #161a1e; }
+.cols-grid span { position: absolute; left: calc(100% + 10px); top: -7px; font: 500 11px/14px var(--mono); color: var(--mute); }
+.cols ul { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.cols li { position: relative; transition: opacity 0.2s; }
+.cols li.dim { opacity: 0.45; }
+.col-bar { position: absolute; bottom: 0; left: 50%; width: 24px; margin-left: -12px; background: var(--acc); border-radius: 4px 4px 0 0; transform-origin: bottom; transition: height 0.5s var(--ez); }
+.cols li i { position: absolute; left: 50%; width: 40px; height: 2px; margin: 0 0 -1px -20px; background: var(--ink); outline: 2px solid var(--bg2); transition: bottom 0.5s var(--ez); }
+.cols li b { position: absolute; left: 0; right: 0; margin-bottom: 7px; text-align: center; font: 500 12px/1 var(--mono); color: var(--ink); }
+.cols .tip { top: 4px; }
+.cols .tip.after { left: calc(50% + 26px); }
+.cols .tip.before { right: calc(50% + 26px); }
+.cols-x { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-right: 46px; padding-top: 9px; font: 500 11px/1.2 var(--mono); color: var(--mute); text-align: center; }
+
+/* ---------- ranked bars ---------- */
+.rank { display: grid; gap: 16px; height: 100%; align-content: space-between; }
+.rank li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 8px 10px; }
+.rank-name { font: 500 14px/1.2 var(--sans); color: var(--ink); }
+.rank-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--mono); color: var(--mute); }
+.rank b { font: 500 13px/1.2 var(--mono); font-variant-numeric: tabular-nums; }
+.rank-track { grid-column: 1 / -1; height: 6px; background: var(--bg3); }
+.rank-track div { height: 100%; background: var(--acc); border-radius: 0 3px 3px 0; transform-origin: left; transition: width 0.5s var(--ez); animation: grow 0.7s var(--ez) backwards; }
+@keyframes grow { from { transform: scaleX(0); } }
+
+/* ---------- one whole in layers ---------- */
+.alloc { display: grid; gap: 16px; }
+.alloc-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.alloc-total b { font: 400 26px/1 var(--sans); letter-spacing: -0.02em; }
+.alloc-total span { font: 500 12px var(--mono); color: var(--mute); }
+.alloc-bar { display: flex; gap: 2px; height: 28px; }
+.alloc-bar div { display: flex; align-items: center; min-width: 4px; flex-basis: 0; padding-left: 0; border-radius: 4px; overflow: hidden; font: 500 12px var(--mono); transition: flex-grow 0.5s var(--ez), opacity 0.2s; text-indent: 10px; }
+.l1 { background: var(--acc); color: var(--acc-ink); }
+.l2 { background: var(--acc-2); color: var(--acc-ink); }
+.l3 { background: var(--acc-3); color: var(--ink); }
+.alloc ul { display: grid; }
+.alloc li { display: flex; align-items: center; gap: 10px; padding: 9px 0; font: 500 13px var(--mono); transition: opacity 0.2s; }
+.alloc li + li { border-top: 1px solid var(--line); }
+.alloc li i { width: 10px; height: 10px; border-radius: 2px; }
+.alloc li span { flex: 1; font: 500 14px var(--sans); }
+.alloc li em { font-style: normal; color: var(--mute); }
+.alloc li b { min-width: 40px; text-align: right; font-weight: 500; }
+.alloc .dim { opacity: 0.4; }
+
+@media (max-width: 767px) {
+  .chart-box { height: 250px; }
+  .chart-box.tall { height: 320px; min-height: 0; }
+}
