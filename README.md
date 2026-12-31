@@ -234,3 +234,11 @@ npm run build
 ```
 
 O TypeScript garante código mais robusto e manutenível! 🚀
+
+## Acesso
+
+O dashboard só é servido a quem entrou em https://znit.io. A verificação roda no Netlify antes de qualquer arquivo (`netlify/edge-functions/gate.js`), então precisa de deploy pelo Git ou pela CLI: arrastar a pasta `build/` publicaria o site sem ela.
+
+- Variável `SESSION_SECRET` no Netlify, com o mesmo valor do site da landing. Sem ela, ninguém entra.
+- `/logout` encerra a sessão nos dois sites.
+- Testes: `npm run test:gate`. Em `npm start` não há verificação.

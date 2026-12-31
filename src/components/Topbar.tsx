@@ -12,21 +12,18 @@ interface Props {
   onMenu: () => void;
 }
 
-const readToken = (): { name: string; email: string; logged: boolean } => {
-  const fallback = { name: 'Usuário', email: '', logged: false };
+// The name the login left for the pages to show; the session itself is not readable here.
+const readUser = (): string => {
+  const v = document.cookie.split('; ').find((c) => c.startsWith('znit_user='));
   try {
-    const token = localStorage.getItem('idToken');
-    if (!token) return fallback;
-    const p = JSON.parse(atob(token.split('.')[1]));
-    const email: string = p.email || '';
-    return { name: p.name || (email ? email.split('@')[0] : 'Usuário'), email, logged: true };
+    return (v && decodeURIComponent(v.slice('znit_user='.length))) || 'Usuário';
   } catch {
-    return { ...fallback, logged: !!localStorage.getItem('idToken') };
+    return 'Usuário';
   }
 };
 
 const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu }) => {
-  const [user, setUser] = useState(readToken);
+  const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -158,7 +155,7 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
               <IconUser />
             </span>
             <span className="user-txt">
-              <b>{user.name}</b>
+              <b>{user}</b>
               <em>Premium</em>
             </span>
             <IconChevron className="user-chev" />
@@ -166,8 +163,7 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
           {panel === 'user' && (
             <div className="nav-pop pop menu" role="menu">
               <div className="pop-id">
-                <b>{user.name}</b>
-                {user.email && <span>{user.email}</span>}
+                <b>{user}</b>
               </div>
               <button type="button" role="menuitem" onClick={() => setPanel(null)}>
                 <IconUser /> Meu Perfil
@@ -175,16 +171,8 @@ const Topbar: React.FC<Props> = ({ search, onSearch, period, onPeriod, onMenu })
               <button type="button" role="menuitem" onClick={() => setPanel(null)}>
                 <IconSettings size={18} /> Configurações
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="danger"
-                onClick={() => {
-                  setUser((u) => ({ ...u, logged: !u.logged }));
-                  setPanel(null);
-                }}
-              >
-                <IconLogout /> {user.logged ? 'Logout' : 'Login'}
+              <button type="button" role="menuitem" className="danger" onClick={() => window.location.assign('/logout')}>
+                <IconLogout /> Sair
               </button>
             </div>
           )}
