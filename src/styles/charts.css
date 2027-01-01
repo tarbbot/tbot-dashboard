@@ -56,8 +56,8 @@
 .cols li.dim { opacity: 0.45; }
 .col-bar { position: absolute; left: 50%; width: 24px; margin-left: -12px; background: var(--acc); border-radius: 4px 4px 0 0; transform-origin: bottom; transition: height 0.5s var(--ez); }
 .col-bar.loss { border-radius: 0 0 4px 4px; }
-.cols li i { position: absolute; left: 50%; width: 40px; height: 2px; margin: 0 0 -1px -20px; background: var(--ink); outline: 2px solid var(--bg2); transition: bottom 0.5s var(--ez); }
-.cols li b { position: absolute; left: 0; right: 0; margin-bottom: 7px; text-align: center; font: 500 12px/1 var(--mono); color: var(--ink); }
+.cols li > i { position: absolute; left: 50%; width: 40px; height: 2px; margin: 0 0 -1px -20px; background: var(--ink); outline: 2px solid var(--bg2); transition: bottom 0.5s var(--ez); }
+.cols li > b { position: absolute; left: 0; right: 0; margin-bottom: 7px; text-align: center; font: 500 12px/1 var(--mono); color: var(--ink); }
 .cols .tip { top: 4px; }
 .cols .tip.after { left: calc(50% + 26px); }
 .cols .tip.before { right: calc(50% + 26px); }

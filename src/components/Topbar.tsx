@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PERIOD_LABEL, PERIODS, Period } from '../data/portfolio';
 import { matches, SEARCHABLE } from '../data/searchable';
+import { Session } from '../lib/session';
 import { useOutsideClose } from '../hooks/useOutsideClose';
 import { IconBell, IconChevron, IconLogout, IconMessage, IconSearch, IconSettings, IconUser } from './icons';
 
 interface Props {
+  role?: Session['role'];
   searchable: boolean; // the search belongs to the dashboard, the period also to the analytics
   periods: boolean;
   source: string; // where its figures come from
@@ -25,7 +27,7 @@ const readUser = (): string => {
   }
 };
 
-const Topbar: React.FC<Props> = ({ searchable, periods, source, search, onSearch, period, onPeriod, onMenu }) => {
+const Topbar: React.FC<Props> = ({ role, searchable, periods, source, search, onSearch, period, onPeriod, onMenu }) => {
   const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
@@ -158,7 +160,7 @@ const Topbar: React.FC<Props> = ({ searchable, periods, source, search, onSearch
             </span>
             <span className="user-txt">
               <b>{user}</b>
-              <em>Premium</em>
+              <em>{role === 'admin' ? 'Admin' : role ? 'Membro' : ''}</em>
             </span>
             <IconChevron className="user-chev" />
           </button>

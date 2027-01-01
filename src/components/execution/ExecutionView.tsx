@@ -292,7 +292,7 @@ const OrdersSummary: React.FC<{ orders: Order[]; price: number }> = ({ orders, p
 
 /* ---------- experiments ---------- */
 const Past: React.FC<{ list: Experiment[]; quote: string }> = ({ list, quote }) => (
-  <Table label="Experimentos descartados" head={['Nº', 'Início', 'Duração', `Resultado (${quote})`, 'Mercado', 'Robô', 'Execuções', 'Volume', 'Descartado por']} empty="Nenhum experimento descartado. Quando você descartar um, os números dele ficam guardados aqui.">
+  <Table label="Experimentos descartados" head={['Nº', 'Início', 'Duração', `Resultado (${quote})`, 'Mercado', 'Robô', 'Execuções', 'Volume', 'Descartado por']} empty="Nenhum experimento descartado. Quando um for descartado, os números dele ficam guardados aqui.">
     {list.map((e) => {
       const r = e.final && result(e.initial, e.final);
       const value = (v?: number) => (v === undefined ? '-' : <span className={tone(v)}>{signed(v)}</span>);
@@ -348,7 +348,8 @@ const DiscardDialog: React.FC<{ number: number; onConfirm: () => Promise<void>; 
 };
 
 /* ---------- page ---------- */
-const ExecutionView: React.FC = () => {
+// `admin` may close the experiment and open another; the server checks it too
+const ExecutionView: React.FC<{ admin: boolean }> = ({ admin }) => {
   const root = useRef<HTMLDivElement>(null);
   const chart = useRef<ChartHandle>(null);
   const [asking, setAsking] = useState(false);
@@ -411,9 +412,11 @@ const ExecutionView: React.FC = () => {
               há {span(now - e.startedAt)}, desde {moment(e.startedAt)}
             </span>
           </p>
-          <button type="button" className="btn" onClick={() => setAsking(true)}>
-            Novo experimento
-          </button>
+          {admin && (
+            <button type="button" className="btn" onClick={() => setAsking(true)}>
+              Novo experimento
+            </button>
+          )}
         </div>
       </header>
 
@@ -427,7 +430,7 @@ const ExecutionView: React.FC = () => {
           {error
             ? `${problem(error).join('. ')} Os números são de ${clock(snap.at)}.`
             : snap.reset
-            ? 'A Binance zerou a testnet: ordens e execuções antigas sumiram, e o resultado deste experimento não vale mais. Abra um novo.'
+            ? 'A Binance zerou a testnet: ordens e execuções antigas sumiram, e o resultado deste experimento não vale mais. ' + (admin ? 'Abra um novo.' : 'Um admin precisa abrir um novo.')
             : 'Contando o que aconteceu desde a última visita. Os totais ainda vão subir.'}
         </p>
       )}
@@ -509,7 +512,7 @@ const ExecutionView: React.FC = () => {
         <Past list={past} quote={snap.quote} />
       </Panel>
 
-      {asking && <DiscardDialog number={e.number} onConfirm={() => discard(e.number)} onClose={() => setAsking(false)} />}
+      {asking && admin && <DiscardDialog number={e.number} onConfirm={() => discard(e.number)} onClose={() => setAsking(false)} />}
     </div>
     </Mocked.Provider>
   );

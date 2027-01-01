@@ -1,0 +1,45 @@
+/* Usuários: who can open the dashboard, for administrators. */
+.users-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 18px; }
+.users-tools label { display: flex; align-items: center; gap: 9px; margin-right: auto; min-height: 42px; font: 500 12px var(--mono); color: var(--ink2); }
+.users-tools input { width: 16px; height: 16px; accent-color: var(--acc); }
+.live-table.users th, .live-table.users td, .live-table.visits th, .live-table.visits td, .live-table.log th, .live-table.log td { text-align: left; }
+.live-table.users th:nth-child(n + 6):nth-child(-n + 7), .live-table.users td:nth-child(n + 6):nth-child(-n + 7) { text-align: right; }
+.live-table.users td:last-child { padding-right: 0; text-align: right; }
+.live-table .who { padding: 8px 0; color: inherit; font: inherit; }
+.live-table .who:hover { color: var(--acc); }
+.live-table.users td em { font-style: normal; color: var(--mute); }
+.live-table.users .gone td:not(:last-child) { color: var(--mute); }
+.btn.small { min-height: 34px; padding: 0 12px; font-size: 13px; }
+.btn.harsh { border-color: var(--down); color: var(--down); }
+.standing::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--mute); }
+.standing.up::before { background: var(--up); }
+.standing.down::before { background: var(--down); }
+.standing.late::before { background: #e6b355; }
+.live .standing { color: inherit; }
+
+.ask.person { width: min(820px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.ask h2 { overflow-wrap: anywhere; }
+.ask.person h3 { margin: 22px 0 10px; font: 500 15px var(--sans); }
+.person-facts { margin-top: 18px; }
+.person-facts .facts { margin: 0; columns: 2; column-gap: 32px; }
+.person-facts .facts div { break-inside: avoid; }
+.person-facts .facts div:nth-child(5) { border-top-color: transparent; }
+.person-facts .facts dd { white-space: normal; overflow-wrap: anywhere; }
+.live-table.visits { max-height: 210px; margin: 0; }
+.ask .person-none, .ask .person-note, .ask .person-self { margin-top: 10px; font-size: 13px; color: var(--mute); }
+.ask .person-self { margin: 0 auto 0 0; align-self: center; }
+.person-ask { margin-top: 22px; padding: 16px 18px 18px; background: var(--bg3); border: 1px solid var(--line2); }
+.person-ask p:first-child { margin-top: 0; }
+.person-ask .ask-actions { margin-top: 18px; }
+.new-pass { margin-top: 18px; padding: 14px 18px 18px; background: var(--bg3); border: 1px solid var(--acc); }
+.new-pass p { margin-top: 0; overflow-wrap: anywhere; }
+.new-pass div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 12px; }
+.new-pass code { font: 500 18px var(--mono); user-select: all; }
+.invite label { display: grid; gap: 8px; margin-top: 18px; font: 500 13px var(--sans); color: var(--ink2); }
+.invite input, .invite select { width: 100%; height: 44px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line2); border-radius: 0; color: var(--ink); font: 500 16px var(--sans); }
+
+@media (max-width: 767px) {
+  .person-facts .facts { columns: 1; }
+  .person-facts .facts div:nth-child(5) { border-top-color: var(--line); }
+  .ask.person { padding: 20px 16px; }
+}
