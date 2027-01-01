@@ -44,3 +44,5 @@
   .report .statement tr { break-inside: avoid; }
   .report .statement tfoot { display: table-row-group; } /* the total once, at the end, not on every page */
 }
+.live-table.coins th:nth-child(2), .live-table.coins td:nth-child(2) { text-align: left; }
+.live-table.coins { margin: 12px 0 16px; }

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { moment, span } from '../../lib/format';
-import { Action, howEnded, lasted, Person, reason, standing, usage } from '../../lib/users';
+import { Action, Person, reason, standing, usage } from '../../lib/users';
 import Facts from '../Facts';
+import Visits from './Visits';
 
 /** What is asked before each action, and what the button says. */
 const ASK: Record<Exclude<Action, 'create'>, { name: string; text: string; do: string; harsh?: boolean }> = {
@@ -84,34 +85,7 @@ const PersonDialog: React.FC<Props> = ({ person: p, self, now, act, onClose }) =
 
       <h3>Sessões</h3>
       {p.sessions.length ? (
-        <div className="live-table visits" tabIndex={0} role="region" aria-label={`Sessões de ${p.user}`}>
-          <table>
-            <thead>
-              <tr>
-                {['Login', 'Fim', 'Duração', 'Tela aberta', 'Como terminou', 'Aparelho'].map((h) => (
-                  <th key={h} scope="col">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {p.sessions.map((v) => {
-                const how = howEnded(v, now);
-                return (
-                  <tr key={v.start}>
-                    <td>{moment(v.start)}</td>
-                    <td>{how === 'Em uso' ? '-' : moment(v.end || v.seen)}</td>
-                    <td>{span(lasted(v))}</td>
-                    <td>{span(v.active)}</td>
-                    <td>{how}</td>
-                    <td>{v.device || '-'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Visits user={p.user} visits={p.sessions} now={now} />
       ) : (
         <p className="person-none">{p.entered ? 'Já entrou, mas antes de as sessões começarem a ser registradas.' : 'Nunca entrou.'}</p>
       )}

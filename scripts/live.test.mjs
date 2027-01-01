@@ -98,3 +98,15 @@ test('people are reached by administrators, and changed from this site only', as
   assert.equal((await ask('/api/users', { method: 'DELETE' })).status, 404);
   assert.equal(sent, undefined);
 });
+
+test('each one reaches their own account, whatever the role', async () => {
+  role = 'member';
+  const ask = (headers, init) => users(new Request(`${SITE}/api/me`, { ...init, headers: { cookie: cookie(), ...headers } }));
+  assert.equal((await ask({})).status, 200);
+  assert.equal(sent.url, 'https://znit.io/api/me');
+  sent = undefined;
+  assert.equal((await ask({ origin: 'https://znit.io' }, { method: 'POST', body: '{}' })).status, 403);
+  assert.equal(sent, undefined);
+  assert.equal((await ask({ origin: SITE }, { method: 'POST', body: '{"action":"signout"}' })).status, 200);
+  assert.deepEqual([sent.method, sent.body], ['POST', '{"action":"signout"}']);
+});

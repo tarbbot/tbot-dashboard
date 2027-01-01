@@ -16,13 +16,14 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
+import { told } from '../../lib/format';
 import type { Candle, Order, Side, Trade } from '../../lib/live';
 
 const C = { line: '#1d2227', grid: '#111418', mute: '#7c858d', acc: '#36e0ee', up: '#3ddc97', down: '#f0616d' };
 const LINES = 6; // per side, the ones closest to the price
 
-// the chart draws in UTC; shifted, its axis reads the visitor's time
-const local = (t: number) => (t - new Date(t * 1000).getTimezoneOffset() * 60) as UTCTimestamp;
+// the chart draws in UTC; shifted, its axis reads the time zone the person chose
+const local = (t: number) => (Date.parse(`${told(t * 1000, undefined, 'sv-SE').replace(' ', 'T')}Z`) / 1000) as UTCTimestamp;
 const volume = (c: Candle) => ({ time: local(c.time), value: c.volume, color: c.close >= c.open ? 'rgba(61,220,151,0.28)' : 'rgba(240,97,109,0.28)' });
 const bar = (c: Candle) => ({ time: local(c.time), open: c.open, high: c.high, low: c.low, close: c.close });
 
@@ -31,7 +32,7 @@ export interface ChartHandle {
   update: (c: Candle) => void;
 }
 interface Props {
-  startedAt: number;
+  startedAt?: number; // of the experiment to shade; without it, only the market
   orders: Order[];
   trades: Trade[];
   label: string;
@@ -56,13 +57,13 @@ const LiveChart = forwardRef<ChartHandle, Props>(({ startedAt, orders, trades, l
   const place = () => {
     const p = parts.current;
     if (!p || !p.times.length) return;
-    const { startedAt: start, trades: all } = live.current;
+    const { startedAt: start = Infinity, trades: all } = live.current;
     const candleOf = (ms: number) => {
       let i = p.times.length - 1;
       while (i >= 0 && p.times[i] > ms / 1000) i--;
       return p.times[i];
     };
-    const from = candleOf(start) ?? p.times[0];
+    const from = start === Infinity ? Infinity : candleOf(start) ?? p.times[0];
     p.zone.setData(p.times.filter((t) => t >= from).map((t) => ({ time: local(t), value: 1 })));
     // one arrow for each side of a candle, however many fills it had
     const seen = new Map<string, { time: number; side: Side }>();

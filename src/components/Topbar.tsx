@@ -15,6 +15,7 @@ interface Props {
   period: Period;
   onPeriod: (p: Period) => void;
   onMenu: () => void;
+  onOpen: (id: 'profile' | 'settings') => void;
 }
 
 // The name the login left for the pages to show; the session itself is not readable here.
@@ -27,7 +28,7 @@ const readUser = (): string => {
   }
 };
 
-const Topbar: React.FC<Props> = ({ role, searchable, periods, source, search, onSearch, period, onPeriod, onMenu }) => {
+const Topbar: React.FC<Props> = ({ role, searchable, periods, source, search, onSearch, period, onPeriod, onMenu, onOpen }) => {
   const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
@@ -45,6 +46,11 @@ const Topbar: React.FC<Props> = ({ role, searchable, periods, source, search, on
   useOutsideClose(msgRef, panel === 'msg', () => setPanel(null));
   useOutsideClose(userRef, panel === 'user', () => setPanel(null));
   const toggle = (p: 'notif' | 'msg' | 'user') => setPanel((cur) => (cur === p ? null : p));
+
+  const go = (id: 'profile' | 'settings') => {
+    setPanel(null);
+    onOpen(id);
+  };
 
   return (
     <header className="topbar">
@@ -169,10 +175,10 @@ const Topbar: React.FC<Props> = ({ role, searchable, periods, source, search, on
               <div className="pop-id">
                 <b>{user}</b>
               </div>
-              <button type="button" role="menuitem" onClick={() => setPanel(null)}>
+              <button type="button" role="menuitem" onClick={() => go('profile')}>
                 <IconUser /> Meu Perfil
               </button>
-              <button type="button" role="menuitem" onClick={() => setPanel(null)}>
+              <button type="button" role="menuitem" onClick={() => go('settings')}>
                 <IconSettings size={18} /> Configurações
               </button>
               <button type="button" role="menuitem" onClick={() => window.location.assign('/logout')}>

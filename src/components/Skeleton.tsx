@@ -152,6 +152,26 @@ export const AnalyticsSkeleton: React.FC = () => (
   </Loading>
 );
 
+export const PortfolioSkeleton: React.FC = () => (
+  <Loading>
+    <Cards n={4} />
+    <div className="grid-main">
+      <Panel title="BTC e USDT ao longo do tempo">
+        <Chart tall />
+      </Panel>
+      <Panel title="Posição">
+        <Lines n={9} />
+      </Panel>
+    </div>
+    <Panel title="Preço e custo médio">
+      <Chart />
+    </Panel>
+    <Panel title="Todas as moedas">
+      <RowsSkeleton rows={10} cols={6} />
+    </Panel>
+  </Loading>
+);
+
 export const ReportsSkeleton: React.FC<{ title?: string }> = ({ title = 'Fechamento por dia' }) => (
   <Loading>
     <Bone w="min(100%, 520px)" h={42} />

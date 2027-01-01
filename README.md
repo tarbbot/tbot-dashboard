@@ -241,6 +241,7 @@ O dashboard só é servido a quem entrou em https://znit.io. A verificação rod
 
 - Variável `SESSION_SECRET` no Netlify, com o mesmo valor do site da landing. Sem ela, ninguém entra.
 - A cada página aberta e a cada consulta de dados, o site pergunta a `https://znit.io/api/session` se a pessoa ainda tem acesso e qual é o perfil dela (`netlify/lib/session.js`, resposta reaproveitada por 20 segundos). A landing precisa estar publicada antes do dashboard.
+- **Meu Perfil** e **Configurações** abrem pelo menu da pessoa, no topo. Trocar a senha e sair dos outros aparelhos passa por `/api/me`. As preferências ficam no navegador (`src/lib/prefs.ts`).
 - Admins veem a página **Usuários** e abrem novos experimentos. Membros veem o resto. O servidor confere o perfil, não só a tela.
 - `/logout` encerra a sessão nos dois sites.
 - Testes: `npm run test:gate`. Em `npm start` não há verificação.
@@ -251,6 +252,8 @@ A página **Execução** mostra o que o robô está fazendo na Binance, como o `
 
 - Variáveis no Netlify, escopo Functions: `LIVE_API_URL` e `LIVE_API_KEY`. Sem elas, a página avisa que a execução não está conectada.
 - O **Dashboard** usa a mesma API (`GET /api/live/portfolio`, `src/lib/account.ts`): valor, resultado, composição, volume e histórico diário saem da corretora. Só quando ela não responde entram os dados de exemplo de `src/data/portfolio.ts`, com a etiqueta "Mockado" em cada bloco.
+- **Portfolio** usa a mesma leitura. O custo médio por dia vem da API (`average`).
+- **Mercados** lê o mercado real direto da Binance, sem chave (`src/lib/market.ts`), também quando a conta é da testnet.
 - O setor de cada moeda vem de uma lista nossa (`src/data/sectors.ts`), porque a Binance não informa.
 - Ordens, saldos e execuções chegam por WebSocket, direto da Binance para o navegador. A API só assina o pedido (`GET /stream`), que vence em 10 segundos e não serve para operar. Se o WebSocket falhar, as páginas consultam a API a cada 5 segundos (30 no Dashboard) e voltam a ele sozinhas (`src/lib/follow.ts`).
 - Local: `npm run local:demo` em `serverless-live-execution-api` e `npm start` aqui (`src/setupProxy.js` liga os dois).

@@ -7,7 +7,7 @@ export interface Visit {
   seen: number; // the last sign of use
   active: number; // ms with the page in view
   end?: number; // only when it was ended
-  how?: 'logout' | 'revoked';
+  how?: 'logout' | 'revoked' | 'self';
   device?: string | null;
 }
 export interface Person {
@@ -40,7 +40,7 @@ export const lasted = (v: Visit) => (v.end || v.seen) - v.start;
 export const online = (v: Visit, now: number) => !v.end && now - v.seen < AWAY;
 export const inUse = (p: Person, now: number) => p.sessions.some((v) => online(v, now));
 export const lastSeen = (p: Person) => (p.sessions.length ? Math.max(...p.sessions.map((v) => v.end || v.seen)) : null);
-export const howEnded = (v: Visit, now: number) => (v.end ? (v.how === 'revoked' ? 'Encerrada por admin' : 'Saiu') : online(v, now) ? 'Em uso' : 'Fechou sem sair');
+export const howEnded = (v: Visit, now: number) => (v.end ? ({ logout: 'Saiu', revoked: 'Encerrada por admin', self: 'Encerrada em outro aparelho' }[v.how || 'logout']) : online(v, now) ? 'Em uso' : 'Fechou sem sair');
 
 /** How many visits in the last days and how long they took on average; one still going on counts only as a visit. */
 export const usage = (people: Person[], now: number, days = 30) => {
@@ -56,8 +56,8 @@ export const usage = (people: Person[], now: number, days = 30) => {
 export const standing = (p: Person): [string, 'up' | 'down' | 'late' | 'off'] =>
   p.removedAt ? ['Removido', 'off'] : p.disabled ? ['Desativado', 'down'] : p.pending ? ['Aguardando nova senha', 'late'] : ['Ativo', 'up'];
 
-const call = async <T,>(body?: unknown): Promise<T> => {
-  const res = await fetch('/api/users', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+const call = async <T,>(path: 'me' | 'users', body?: unknown): Promise<T> => {
+  const res = await fetch(`/api/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new ApiError(res.status, data?.error || 'unreachable');
   return data;
@@ -69,6 +69,10 @@ const REASONS: Record<string, string> = {
   exists: 'Essa pessoa já tem acesso.',
   removed: 'Essa pessoa foi removida. Restaure o acesso em "Mostrar removidos".',
   name: 'Escreva um e-mail válido.',
+  wrong: 'A senha atual não confere.',
+  weak: 'A nova senha precisa ter de 12 a 200 caracteres e ser diferente da atual.',
+  tooMany: 'Foram muitas tentativas. Espere 15 minutos.',
+  changed: 'A senha mudou enquanto você preenchia. Entre de novo.',
   self: 'Você não pode fazer isso com o seu próprio acesso.',
 };
 export const reason = (e: unknown) => (e instanceof ApiError && REASONS[e.code]) || 'Não deu certo agora. Tente de novo.';
@@ -78,7 +82,7 @@ export const usePeople = () => {
   const [error, setError] = useState<unknown>(null);
   const load = useCallback(
     () =>
-      call<People>().then(
+      call<People>('users').then(
         (d) => {
           setData(d);
           setError(null);
@@ -94,9 +98,34 @@ export const usePeople = () => {
   }, [load]);
   /** Gives the new password, when the action makes one. */
   const act = async (action: Action, user: string, role?: Person['role']) => {
-    const { password } = await call<{ password?: string }>({ action, user, role });
+    const { password } = await call<{ password?: string }>('users', { action, user, role });
     await load();
     return password;
   };
   return { data, error, load, act };
+};
+
+export interface Me {
+  now: number;
+  user: string;
+  role: Person['role'];
+  createdAt: number | null;
+  passwordAt: number | null;
+  sessions: (Visit & { here: boolean })[];
+}
+export const useMe = () => {
+  const [me, setMe] = useState<Me | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const load = useCallback(() => call<Me>('me').then((m) => {
+    setMe(m);
+    setError(null);
+  }, setError), []);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const act = async (body: { action: 'password'; password: string; newPassword: string } | { action: 'signout' }) => {
+    await call('me', body);
+    await load();
+  };
+  return { me, error, load, act };
 };
