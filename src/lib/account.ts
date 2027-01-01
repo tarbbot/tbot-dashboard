@@ -10,6 +10,7 @@ export interface Day {
   close: number;
   value: number; // both coins of the pair at the end of the day, in the quote
   base: number; // how much of the base was held then
+  average?: number; // what the base held had cost, each
   realized: number; // what the sales made over the average cost
   buy: number;
   sell: number;

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Account } from '../../lib/account';
 import { Closing, closings, Told, toCsv } from '../../lib/analytics';
 import { useExperiments } from '../../lib/experiments';
-import { feesText, formatWhole, moment, num, pct, signed, tone } from '../../lib/format';
+import { feesText, formatWhole, moment, num, pct, signed, told as inZone, tone } from '../../lib/format';
 import { Mocked } from '../MockTag';
 import KpiCard from '../KpiCard';
 import Panel from '../Panel';
@@ -27,7 +27,7 @@ interface Column<T> {
 
 const full = (date: string) => date.split('-').reverse().join('/');
 const monthName = (key: string) => new Date(`${key}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-const stamp = (ms: number) => new Date(ms).toLocaleString('sv-SE'); // 2026-12-31 18:00:00, which spreadsheets read as a date
+const stamp = (ms: number) => inZone(ms, undefined, 'sv-SE'); // 2026-12-31 18:00:00, which spreadsheets read as a date
 
 const closingColumns = (by: By, today: string): Column<Closing>[] => [
   {
@@ -137,7 +137,7 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
     <Mocked.Provider value={account.demo}>
       <div className="view live report">
         <p className="print-only">
-          {source}, {base}/{quote}. {byExperiment || !whole ? '' : `De ${full(whole.from)} a ${full(whole.to)}. `}Gerado em {new Date(account.at).toLocaleString('pt-BR')}.
+          {source}, {base}/{quote}. {byExperiment || !whole ? '' : `De ${full(whole.from)} a ${full(whole.to)}. `}Gerado em {inZone(account.at)}.
         </p>
         <div className="report-tools">
           <div className="seg" role="group" aria-label="Fechamento por">

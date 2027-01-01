@@ -1,3 +1,5 @@
+import { prefs } from './prefs';
+
 const nf = (o: Intl.NumberFormatOptions) => new Intl.NumberFormat('pt-BR', o);
 const brl = nf({ style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const one = nf({ minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -23,7 +25,9 @@ export const num = (v: number, d = 2) => v.toLocaleString('pt-BR', { minimumFrac
 export const signed = (v: number, d = 2) => `${v > 0 ? '+' : ''}${num(v, d)}`.replace(/^-(0(,0+)?)$/, '$1');
 export const pct = (v: number, d = 2) => `${signed(v, d)}%`;
 export const tone = (v: number) => (Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down');
-export const moment = (ms: number) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** A moment in words, in the time zone the person chose. */
+export const told = (ms: number, o?: Intl.DateTimeFormatOptions, locale = 'pt-BR') => new Date(ms).toLocaleString(locale, { ...o, timeZone: prefs().zone || undefined });
+export const moment = (ms: number) => told(ms, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 export const span = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return `${s}s`;

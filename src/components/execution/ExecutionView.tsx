@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReveal } from '../../lib/fx';
 import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, result, Trade, problem, useExecution, useHistory, useMarket } from '../../lib/live';
-import { feesText, moment, num, pct, signed, span, tone } from '../../lib/format';
+import { feesText, moment, num, pct, signed, span, told, tone } from '../../lib/format';
 import Facts from '../Facts';
 import KpiCard from '../KpiCard';
 import { Mocked } from '../MockTag';
@@ -9,9 +9,10 @@ import Panel from '../Panel';
 import { BookSkeleton, ExecutionSkeleton, RowsSkeleton } from '../Skeleton';
 import LiveChart, { ChartHandle } from './LiveChart';
 
-const clock = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR');
+const clock = (ms: number) => told(ms, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 /** The time, with the date when it was not today. */
-const when = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? clock(ms) : `${new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${clock(ms)}`);
+const dayOf = (ms: number) => told(ms, { day: '2-digit', month: '2-digit' });
+const when = (ms: number) => (dayOf(ms) === dayOf(Date.now()) ? clock(ms) : `${dayOf(ms)} ${clock(ms)}`);
 const SIDE = { buy: 'Compra', sell: 'Venda' };
 const held = (f: Funds) => f.free + f.used;
 
