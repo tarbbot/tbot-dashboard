@@ -135,6 +135,35 @@ export const told = (e: Experiment, now: Mark, at: number) => {
 };
 export type Told = ReturnType<typeof told>;
 
+export interface PricePoint {
+  date: string | null; // null at the start
+  price: number; // of the market
+  gain: number; // what trading brought, against standing still
+  effective: number;
+}
+/**
+ * What each coin of the start would have cost, counting what the bot did: at every moment the base goes back to the
+ * amount it started with, at the price of then, and the quote left over or missing is shared among those coins. It
+ * falls when the bot gains over standing still and rises when it loses, which a plain average cost does not do.
+ * Null when it started without the base.
+ */
+export const effectivePrice = (start: Mark, days: Day[], end?: Mark): PricePoint[] | null => {
+  if (!(start.base > 0)) return null;
+  const at = (date: string | null, now: Mark): PricePoint => {
+    const gain = now.quote - start.quote + (now.base - start.base) * now.price;
+    return { date, price: now.price, gain, effective: start.price - gain / start.base };
+  };
+  const points = days.map((d) => at(d.date, { base: d.base, quote: d.value - d.base * d.close, price: d.close }));
+  if (end && points.length) points[points.length - 1] = at(points[points.length - 1].date, end);
+  return [at(null, start), ...points];
+};
+/** The days of an experiment, in Brasilia, as the account's are. The last one is closed by its end, when it has one. */
+export const experimentPrice = (e: Experiment, days: Day[]) => {
+  const dateOf = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const to = e.endedAt ? dateOf(e.endedAt) : '9999';
+  return effectivePrice(e.initial, days.filter((d) => d.date >= dateOf(e.startedAt) && d.date <= to), e.final);
+};
+
 /** For a spreadsheet in Portuguese: semicolons between cells and a comma in the numbers. */
 export const toCsv = (rows: (string | number)[][]): string => {
   const cell = (v: string | number) => {
