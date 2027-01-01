@@ -1,28 +1,30 @@
 import React from 'react';
 import ZMark from './ZMark';
-import { IconAnalytics, IconClose, IconDashboard, IconLive, IconMarkets, IconPortfolio, IconReports, IconSettings } from './icons';
+import { IconAnalytics, IconClose, IconDashboard, IconLive, IconMarkets, IconPortfolio, IconReports, IconSettings, IconUsers } from './icons';
 
-export type ModuleId = 'dashboard' | 'execution' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'settings';
+export type ModuleId = 'dashboard' | 'execution' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'users' | 'settings';
 
-export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }> }[] = [
+export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }>; admin?: boolean }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
   { id: 'execution', label: 'Execução', Icon: IconLive },
   { id: 'portfolio', label: 'Portfolio', Icon: IconPortfolio },
   { id: 'analytics', label: 'Analytics', Icon: IconAnalytics },
   { id: 'markets', label: 'Mercados', Icon: IconMarkets },
   { id: 'reports', label: 'Relatórios', Icon: IconReports },
+  { id: 'users', label: 'Usuários', Icon: IconUsers, admin: true },
   { id: 'settings', label: 'Config', Icon: IconSettings },
 ];
 
 interface Props {
   active: ModuleId;
   source: string; // where the dashboard's figures come from
+  admin: boolean; // also shows what only administrators can open
   onSelect: (id: ModuleId) => void;
   open: boolean;
   onClose: () => void;
 }
 
-const Sidebar: React.FC<Props> = ({ active, source, onSelect, open, onClose }) => (
+const Sidebar: React.FC<Props> = ({ active, source, admin, onSelect, open, onClose }) => (
   <>
     {open && <div className="scrim" onClick={onClose} aria-hidden="true" />}
     <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Navegação principal">
@@ -42,7 +44,7 @@ const Sidebar: React.FC<Props> = ({ active, source, onSelect, open, onClose }) =
       </div>
 
       <nav className="nav">
-        {MODULES.map(({ id, label, Icon }) => (
+        {MODULES.filter((m) => admin || !m.admin).map(({ id, label, Icon }) => (
           <button
             key={id}
             type="button"

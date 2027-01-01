@@ -152,11 +152,11 @@ export const AnalyticsSkeleton: React.FC = () => (
   </Loading>
 );
 
-export const ReportsSkeleton: React.FC = () => (
+export const ReportsSkeleton: React.FC<{ title?: string }> = ({ title = 'Fechamento por dia' }) => (
   <Loading>
     <Bone w="min(100%, 520px)" h={42} />
     <Cards n={4} />
-    <Panel title="Fechamento por dia">
+    <Panel title={title}>
       <RowsSkeleton rows={14} cols={8} />
     </Panel>
   </Loading>

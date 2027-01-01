@@ -3,6 +3,7 @@
 const { createProxyMiddleware } = require('http-proxy-middleware');
 
 module.exports = (app) => {
+  app.get('/api/session', (_, res) => res.json({ user: 'local', role: 'admin' }));
   app.use(
     '/api/live',
     createProxyMiddleware({

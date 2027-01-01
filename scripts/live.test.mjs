@@ -3,15 +3,24 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { beforeEach, test } from 'node:test';
 import live from '../netlify/edge-functions/live.js';
+import users from '../netlify/edge-functions/users.js';
+import { forget } from '../netlify/lib/session.js';
 
 const SECRET = 'test-secret-test-secret-test-secret!';
 const SITE = 'https://dashboard.znit.io';
 let env, sent, upstream;
 globalThis.Netlify = { env: { get: (k) => env[k] } };
-globalThis.fetch = async (url, init) => ((sent = { url, ...init }), upstream());
+let role;
+globalThis.fetch = async (url, init) => {
+  if (url === 'https://znit.io/api/session') return role ? new Response(JSON.stringify({ user: 'josé', role })) : new Response('{}', { status: 401 });
+  sent = { url, ...init };
+  return upstream();
+};
 beforeEach(() => {
   env = { SESSION_SECRET: SECRET, LIVE_API_URL: 'https://api.test', LIVE_API_KEY: 'the-key' };
   sent = undefined;
+  role = 'admin';
+  forget();
   upstream = () => new Response('{"ok":true}', { status: 200, headers: { 'X-Internal': '1' } });
 });
 
@@ -58,4 +67,34 @@ test('the signed request for the stream goes to whoever is signed in, and is not
   assert.equal(sent, undefined);
   const res = await call('/api/live/stream');
   assert.deepEqual([res.status, sent.url, res.headers.get('cache-control')], [200, 'https://api.test/stream', 'private, no-store']);
+});
+
+test('a new experiment is for administrators; the rest is for everyone', async () => {
+  role = 'member';
+  const res = await call('/api/live/experiments', { method: 'POST', body: '{"discard":1}', headers: { origin: SITE } });
+  assert.deepEqual([res.status, await res.json(), sent], [403, { error: 'admin' }, undefined]);
+  assert.equal((await call('/api/live/experiments')).status, 200);
+});
+
+test('who lost the access gets no data', async () => {
+  role = null;
+  assert.equal((await call('/api/live/portfolio')).status, 401);
+  assert.equal(sent, undefined);
+});
+
+test('people are reached by administrators, and changed from this site only', async () => {
+  const ask = (path, { headers, ...init } = {}) => users(new Request(SITE + path, { ...init, headers: { cookie: cookie(), ...headers } }));
+  const post = (headers) => ask('/api/users', { method: 'POST', body: '{"action":"disable","user":"a@b.c"}', headers });
+  assert.deepEqual(await (await ask('/api/session')).json(), { user: 'josé', role: 'admin' });
+  assert.equal((await post({ origin: 'https://znit.io' })).status, 403);
+  assert.equal(sent, undefined);
+  assert.equal((await post({ origin: SITE })).status, 200);
+  assert.deepEqual([sent.url, sent.method, sent.headers['content-type'], sent.headers.cookie.startsWith('znit_session=')], ['https://znit.io/api/users', 'POST', 'application/json', true]);
+  sent = undefined;
+  role = 'member';
+  assert.equal((await ask('/api/users')).status, 403);
+  assert.equal((await post({ origin: SITE })).status, 403);
+  assert.equal((await ask('/api/users', { headers: { cookie: '' } })).status, 401);
+  assert.equal((await ask('/api/users', { method: 'DELETE' })).status, 404);
+  assert.equal(sent, undefined);
 });

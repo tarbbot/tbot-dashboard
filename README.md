@@ -240,6 +240,8 @@ O TypeScript garante código mais robusto e manutenível! 🚀
 O dashboard só é servido a quem entrou em https://znit.io. A verificação roda no Netlify antes de qualquer arquivo (`netlify/edge-functions/gate.js`), então precisa de deploy pelo Git ou pela CLI: arrastar a pasta `build/` publicaria o site sem ela.
 
 - Variável `SESSION_SECRET` no Netlify, com o mesmo valor do site da landing. Sem ela, ninguém entra.
+- A cada página aberta e a cada consulta de dados, o site pergunta a `https://znit.io/api/session` se a pessoa ainda tem acesso e qual é o perfil dela (`netlify/lib/session.js`, resposta reaproveitada por 20 segundos). A landing precisa estar publicada antes do dashboard.
+- Admins veem a página **Usuários** e abrem novos experimentos. Membros veem o resto. O servidor confere o perfil, não só a tela.
 - `/logout` encerra a sessão nos dois sites.
 - Testes: `npm run test:gate`. Em `npm start` não há verificação.
 
