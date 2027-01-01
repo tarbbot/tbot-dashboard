@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Account } from '../../lib/account';
 import { Closing, closings, Told, toCsv } from '../../lib/analytics';
 import { useExperiments } from '../../lib/experiments';
 import { feesText, formatWhole, moment, num, pct, signed, told as inZone, tone } from '../../lib/format';
+import { useReveal } from '../../lib/fx';
 import { Mocked } from '../MockTag';
 import KpiCard from '../KpiCard';
 import Panel from '../Panel';
@@ -112,6 +113,8 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
   const [by, setBy] = useState<By>('day');
   const [picked, setPicked] = useState({ from: '', to: '' });
   const experiments = useExperiments(account);
+  const root = useRef<HTMLDivElement>(null);
+  useReveal(root);
 
   const { days, base, quote } = account;
   const first = days[Math.min(1, days.length - 1)].date;
@@ -135,7 +138,7 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
   const title = `Fechamento por ${BY.find(([id]) => id === by)![1].toLowerCase()}`;
   return (
     <Mocked.Provider value={account.demo}>
-      <div className="view live report">
+      <div className="view live report" ref={root}>
         <p className="print-only">
           {source}, {base}/{quote}. {byExperiment || !whole ? '' : `De ${full(whole.from)} a ${full(whole.to)}. `}Gerado em {inZone(account.at)}.
         </p>
