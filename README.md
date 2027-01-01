@@ -254,6 +254,7 @@ A página **Execução** mostra o que o robô está fazendo na Binance, como o `
 - O **Dashboard** usa a mesma API (`GET /api/live/portfolio`, `src/lib/account.ts`): valor, resultado, composição, volume e histórico diário saem da corretora. Só quando ela não responde entram os dados de exemplo de `src/data/portfolio.ts`, com a etiqueta "Mockado" em cada bloco.
 - **Portfolio** usa a mesma leitura. O custo médio por dia vem da API (`average`).
 - **Preço efetivo**, em Analytics (`effectivePrice` em `src/lib/analytics.ts`): preço inicial menos o ganho do robô por BTC do início. Cai quando o robô ganha em relação a ficar parado.
+- **Relatórios** separa cada fechamento (`closings`) em efeito do preço e efeito do robô: o primeiro é o saldo do fechamento anterior vezes a mudança de preço, o segundo é o resto.
 - **Mercados** lê o mercado real direto da Binance, sem chave (`src/lib/market.ts`), também quando a conta é da testnet.
 - O setor de cada moeda vem de uma lista nossa (`src/data/sectors.ts`), porque a Binance não informa.
 - Ordens, saldos e execuções chegam por WebSocket, direto da Binance para o navegador. A API só assina o pedido (`GET /stream`), que vence em 10 segundos e não serve para operar. Se o WebSocket falhar, as páginas consultam a API a cada 5 segundos (30 no Dashboard) e voltam a ele sozinhas (`src/lib/follow.ts`).

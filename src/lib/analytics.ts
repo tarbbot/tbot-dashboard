@@ -71,6 +71,10 @@ export interface Closing {
   close: number;
   change: number;
   percent: number;
+  price: number; // of the base, at the end
+  move: number; // of the price, in percent
+  market: number; // what the price alone would have done to the balance it opened with
+  bot: number; // the rest
   realized: number;
   buy: number;
   sell: number;
@@ -82,6 +86,7 @@ export interface Closing {
 
 const closing = (key: string, before: Day, days: Day[]): Closing => {
   const last = days[days.length - 1];
+  const market = before.base * (last.close - before.close);
   const of = (k: 'realized' | 'buy' | 'sell' | 'fills' | 'sells' | 'wins') => sum(days.map((d) => d[k]));
   return {
     key,
@@ -91,6 +96,10 @@ const closing = (key: string, before: Day, days: Day[]): Closing => {
     close: last.value,
     change: last.value - before.value,
     percent: (last.value / before.value - 1) * 100,
+    price: last.close,
+    move: (last.close / before.close - 1) * 100,
+    market,
+    bot: last.value - before.value - market,
     realized: of('realized'),
     buy: of('buy'),
     sell: of('sell'),
@@ -134,6 +143,12 @@ export const told = (e: Experiment, now: Mark, at: number) => {
   };
 };
 export type Told = ReturnType<typeof told>;
+
+/** How many lines lost money, and in how many of them the price took more than the bot did. */
+export const losses = (rows: Closing[]) => {
+  const lost = rows.filter((r) => r.change <= -0.005);
+  return { lost: lost.length, byPrice: lost.filter((r) => r.market < r.bot).length };
+};
 
 export interface PricePoint {
   date: string | null; // null at the start

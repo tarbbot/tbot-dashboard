@@ -38,6 +38,11 @@
   .report .kpi .kpi-sub { margin-top: 6px; font-size: 10px; }
   .report .panel { display: block; }
   .report .live-table.statement { max-height: none; margin: 0; overflow: visible; }
+  .report .lanes, .report .cause-says { break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .report .cause-says { margin-bottom: 12px; font-size: 12px; }
+  .report .lanes .lane .cols-plot { height: 66px; }
+  .report .lanes .cols-grid { background: var(--line); }
+  .report .lanes .lane polyline { stroke: #0b7f8c; }
   .report .statement table { font-size: 9px; }
   .view.report .live-table.statement table tr > * { position: static; padding: 4px 6px 4px 0; box-shadow: none; border-bottom: 1px solid var(--line); }
   .report .statement table th { white-space: normal; }
