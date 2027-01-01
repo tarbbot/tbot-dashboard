@@ -5,6 +5,21 @@ import { sectorOf } from '../data/sectors';
 import { follow, Following } from './follow';
 import { ApiError, Funds, usePrice } from './live';
 
+export interface Day {
+  date: string; // in Brasilia
+  close: number;
+  value: number; // both coins of the pair at the end of the day, in the quote
+  base: number; // how much of the base was held then
+  realized: number; // what the sales made over the average cost
+  buy: number;
+  sell: number;
+  wins: number;
+  sells: number;
+  fills: number;
+  maker: number;
+  fees: Record<string, number>;
+  hours?: number[]; // `realized` by hour, in the days with sales
+}
 export interface Account {
   syncing: false;
   testnet: boolean;
@@ -16,7 +31,7 @@ export interface Account {
   balance: { base: Funds; quote: Funds };
   openOrders: number;
   assets: { asset: string; amount: number; value: number }[]; // the largest first
-  days: { date: string; close: number; value: number; realized: number; buy: number; sell: number; wins: number; sells: number }[];
+  days: Day[];
   market: { date: string; close: number }[]; // the real market's closes, also for a testnet account
   volume24h: number;
   volumeBefore: number;
