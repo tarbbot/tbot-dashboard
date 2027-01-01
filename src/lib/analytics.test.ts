@@ -1,5 +1,5 @@
 import { Day } from './account';
-import { analyse, closings, told, toCsv } from './analytics';
+import { analyse, closings, effectivePrice, experimentPrice, told, toCsv } from './analytics';
 import { Experiment } from './live';
 
 const day = (date: string, more: Partial<Day>): Day => ({ date, close: 100, value: 1000, base: 5, realized: 0, buy: 0, sell: 0, wins: 0, sells: 0, fills: 0, maker: 0, fees: {}, ...more });
@@ -66,4 +66,23 @@ test('an experiment is told up to now, up to its end, or without a result after 
 
 test('the file opens in a spreadsheet in Portuguese and runs no formula', () => {
   expect(toCsv([['Data', 'Valor'], ['2026-12-31', -1234.5], ['=1+1', 'a;"b"']])).toBe('\ufeffData;Valor\r\n2026-12-31;-1234,5\r\n\'=1+1;"a;""b"""\r\n');
+});
+
+test('the effective price falls only with what trading gains, whatever the market does', () => {
+  const start = { base: 2, quote: 100, price: 100 };
+  // stood still while the price fell; sold one at 110 and bought it back at 90; holds one less at 120
+  const p = effectivePrice(start, [day('2027-01-01', { base: 2, close: 50, value: 200 }), day('2027-01-02', { base: 2, close: 90, value: 300 }), day('2027-01-03', { base: 1, close: 120, value: 330 })])!;
+  expect(p.map((x) => x.gain)).toEqual([0, 0, 20, -10]);
+  expect(p.map((x) => x.effective)).toEqual([100, 100, 90, 105]);
+  // the same as the result's effect of the bot
+  expect(p[3].gain).toBe(analyse([day('2027-01-02', { base: 2, close: 100, value: 300 }), day('2027-01-03', { base: 1, close: 120, value: 330 })], 30).bot);
+  expect(effectivePrice({ ...start, base: 0 }, days)).toBeNull();
+});
+
+test('an experiment is counted from its day in Brasilia to its end', () => {
+  const e = { startedAt: Date.UTC(2027, 0, 1, 1), initial: { base: 5, quote: 500, price: 100 } } as Experiment; // still the 31st
+  expect(experimentPrice(e, days)!.map((x) => x.date)).toEqual([null, '2026-12-31', '2027-01-01', '2027-01-02']);
+  const over = experimentPrice({ ...e, endedAt: Date.UTC(2027, 0, 1, 15), final: { base: 5, quote: 510, price: 95 } }, days)!;
+  expect(over.map((x) => x.date)).toEqual([null, '2026-12-31', '2027-01-01']);
+  expect(over[2]).toMatchObject({ price: 95, gain: 10, effective: 98 });
 });

@@ -141,3 +141,10 @@
 .cols.signed .cols-x span { min-width: 0; white-space: nowrap; }
 .cols.signed .tip.after { left: calc(50% + 16px); }
 .cols.signed .tip.before { right: calc(50% + 16px); }
+
+/* Preço efetivo */
+.effective-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 16px; }
+.effective-head select { height: 42px; padding: 0 12px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 0; color: var(--ink); font: 500 13px var(--mono); }
+.effective-head p { color: var(--ink2); font-size: 15px; line-height: 1.5; }
+.effective-head b { color: var(--ink); font-weight: 500; }
+@media (max-width: 767px) { .effective-head select { width: 100%; font-size: 16px; } }

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { niceTicks, paddedExtent, spread } from './scale';
 
 export interface Series {
@@ -14,6 +14,7 @@ interface Props {
   series: Series[];
   band?: { name: string; lo: number[]; hi: number[] };
   gap?: string; // name of (first series - second series): shaded between the lines
+  lowerIsBetter?: boolean; // a fall is then the good news
   columns?: { name: string; values: number[] }; // gains and losses of each moment, drawn under the plot
   format: (v: number) => string;
   formatDelta: (v: number) => string;
@@ -43,7 +44,7 @@ const useSize = () => {
 
 // Lines over time, read like a trading terminal: values on the right with the last one tagged, a crosshair
 // that follows the pointer or the arrow keys, and a drag that measures the change between two moments.
-const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, columns, format, formatDelta, formatAxis }) => {
+const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, lowerIsBetter, columns, format, formatDelta, formatAxis }) => {
   const [box, { w, h }] = useSize();
   const [at, setAt] = useState<number | null>(null);
   const [from, setFrom] = useState<number | null>(null);
@@ -123,6 +124,13 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, c
   };
 
   // What the crosshair, or the measured stretch, says.
+  const tip = useRef<HTMLDivElement>(null);
+  // on a narrow screen neither side of the cursor may have room for it
+  useLayoutEffect(() => {
+    const el = tip.current;
+    if (el) el.style.transform = `translateX(${Math.max(0, Math.min(el.offsetLeft, w - el.offsetWidth)) - el.offsetLeft}px)`;
+  });
+  const good = (v: number) => (lowerIsBetter ? v <= 0 : v >= 0);
   const measuring = at !== null && from !== null && from !== at;
   const a = measuring ? Math.min(from!, at!) : at;
   const b = measuring ? Math.max(from!, at!) : at;
@@ -132,7 +140,7 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, c
       : measuring
       ? series.map((s) => {
           const d = s.values[b!] - s.values[a!];
-          return { name: s.name, main: s === main, text: formatDelta(d), tone: d >= 0 ? 'up' : 'down' };
+          return { name: s.name, main: s === main, text: formatDelta(d), tone: good(d) ? 'up' : 'down' };
         })
       : series.map((s) => ({ name: s.name, main: s === main, text: format(s.values[at]), tone: '' }));
   const heading = at === null ? '' : measuring ? `${labels[a!]} → ${labels[b!]}` : labels[at];
@@ -250,7 +258,7 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, c
       )}
 
       {at !== null && (
-        <div className="tip" style={tipLeft ? { right: w - x(at) + 14 } : { left: x(at) + 14 }}>
+        <div className="tip" ref={tip} style={tipLeft ? { right: w - x(at) + 14 } : { left: x(at) + 14 }}>
           <div className="tip-title">{heading}</div>
           {rows.map((r) => (
             <div key={r.name} className="tip-row">
@@ -277,7 +285,7 @@ const TimeChart: React.FC<Props> = ({ title, labels, ticks, series, band, gap, c
           {diff && !measuring && (
             <div className="tip-row sum">
               <span>{gap}</span>
-              <b className={diff[at] >= 0 ? 'up' : 'down'}>{formatDelta(diff[at])}</b>
+              <b className={good(diff[at]) ? 'up' : 'down'}>{formatDelta(diff[at])}</b>
             </div>
           )}
           {!measuring && <div className="tip-hint">Arraste para medir um trecho</div>}

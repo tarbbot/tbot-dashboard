@@ -1,7 +1,7 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { DAYS, Period } from '../../data/portfolio';
 import { Account } from '../../lib/account';
-import { analyse, WEEKDAYS } from '../../lib/analytics';
+import { analyse, effectivePrice, experimentPrice, WEEKDAYS } from '../../lib/analytics';
 import { useExperiments } from '../../lib/experiments';
 import { feesText, formatCompact, formatPercent, formatWhole, moment, moneyIn, num, pct, signed, span, tone } from '../../lib/format';
 import { useReveal } from '../../lib/fx';
@@ -19,8 +19,82 @@ const hour = (h: number) => `${String(h).padStart(2, '0')}h`;
 const WEEKDAY_NAMES = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const FEW_DAYS = 28; // under four of each weekday, one odd day decides the average
 
-const Experiments: React.FC<{ account: Account }> = ({ account }) => {
-  const { rows, failed, retry } = useExperiments(account);
+type List = ReturnType<typeof useExperiments>;
+
+/** Whether the bot is gaining, told as the price of the coins it started with. */
+const EffectivePrice: React.FC<{ account: Account; list: List }> = ({ account, list }) => {
+  const { days, base, quote } = account;
+  const [chosen, setChosen] = useState<number | null>(null); // an experiment; 0 is the whole history
+  const number = chosen ?? list.rows?.[0]?.number ?? 0;
+  const e = list.rows?.find((x) => x.number === number);
+  const first = days[0];
+  const waiting = !list.rows && !list.failed && chosen === null;
+  const points = waiting
+    ? null
+    : e
+    ? experimentPrice(e, days)
+    : effectivePrice({ base: first.base, quote: first.value - first.base * first.close, price: first.close }, days.slice(1));
+  const start = e ? moment(e.startedAt) : short(first.date);
+  const labels = points?.map((p) => (p.date ? full(p.date) : `Início, ${start}`)) || [];
+  const now = points?.[points.length - 1];
+  const initial = points?.[0].effective || 0;
+  const change = now ? (now.effective / initial - 1) * 100 : 0;
+  const flat = Math.abs(now?.gain || 0) < 0.005;
+  const exact = (v: number) => `${num(v)} ${quote}`;
+  return (
+    <Panel
+      index={1}
+      title="Preço efetivo"
+      legend={[
+        { name: 'Preço efetivo', key: 'main' },
+        { name: 'Preço inicial', key: 'ref' },
+      ]}
+      note={`Por quanto teria saído cada ${base} do início, contando o que o robô ganhou ou perdeu: o saldo volta à quantidade inicial de ${base} pelo preço do dia, e a sobra em ${quote} é dividida por ela. Mede o robô, não a conta: se o ${base} cair, o patrimônio pode cair mesmo com o preço efetivo melhorando. Não segue o filtro de período.`}
+      table={points ? { head: ['Data', `Preço do ${base}`, 'Ganho do robô', 'Preço efetivo', 'Diferença do inicial'], rows: points.map((p, i) => [labels[i], num(p.price), signed(p.gain), num(p.effective), signed(p.effective - initial)]).reverse() } : undefined}
+    >
+      <div className="effective">
+        <div className="effective-head">
+          <select aria-label="Contar desde" value={number} onChange={(ev) => setChosen(Number(ev.target.value))}>
+            {list.rows?.map((x) => (
+              <option key={x.number} value={x.number}>
+                Experimento {x.number}
+              </option>
+            ))}
+            <option value={0}>Desde {short(first.date)}, tudo</option>
+          </select>
+          {now && (
+            <p>
+              De {num(initial)} para <b>{num(now.effective)}</b> ({pct(change)}).{' '}
+              {flat ? 'O robô não ganhou nem perdeu.' : <span className={now.gain > 0 ? 'up' : 'down'}>{`O robô ${now.gain > 0 ? 'ganhou' : 'perdeu'} ${num(Math.abs(now.gain))} ${quote}.`}</span>}
+            </p>
+          )}
+        </div>
+        {points && points.length > 1 ? (
+          <div className="chart-box reveal-x" key={number}>
+            <TimeChart
+              title="Preço efetivo"
+              labels={labels}
+              ticks={points.map((p) => (p.date ? short(p.date) : 'Início'))}
+              series={[
+                { name: 'Preço efetivo', values: points.map((p) => p.effective), main: true },
+                { name: 'Preço inicial', values: points.map(() => initial) },
+              ]}
+              gap="Diferença"
+              lowerIsBetter
+              format={exact}
+              formatDelta={(v) => `${signed(v)} ${quote}`}
+              formatAxis={(v) => num(v, 0)}
+            />
+          </div>
+        ) : (
+          <p className="wait">{waiting ? 'Lendo os experimentos…' : points ? 'Não há dias guardados deste experimento.' : `Começou sem ${base}, então não há preço inicial para comparar.`}</p>
+        )}
+      </div>
+    </Panel>
+  );
+};
+
+const Experiments: React.FC<{ list: List }> = ({ list: { rows, failed, retry } }) => {
   const value = (v: number | null | undefined, text: (v: number) => string) => (v === null || v === undefined ? '-' : <span className={tone(v)}>{text(v)}</span>);
   const share = (v: number | null) => (v === null ? '-' : formatPercent(v));
   if (failed)
@@ -74,6 +148,7 @@ const Experiments: React.FC<{ account: Account }> = ({ account }) => {
 const AnalyticsView: React.FC<{ account: Account; period: Period }> = ({ account, period }) => {
   const root = useRef<HTMLDivElement>(null);
   useReveal(root);
+  const experiments = useExperiments(account);
   const a = useMemo(() => analyse(account.days, DAYS[period]), [account.days, period]);
   const money = useMemo(() => moneyIn(account.quote), [account.quote]);
   const labels = a.days.map((d) => full(d.date));
@@ -138,6 +213,8 @@ const AnalyticsView: React.FC<{ account: Account; period: Period }> = ({ account
           </Panel>
         </div>
 
+        <EffectivePrice account={account} list={experiments} />
+
         <Panel
           index={1}
           title="Queda desde o pico"
@@ -179,7 +256,7 @@ const AnalyticsView: React.FC<{ account: Account; period: Period }> = ({ account
         </div>
 
         <Panel index={1} title="Experimentos lado a lado" note={`Valores em ${account.quote}, de cada experimento inteiro, sem o filtro de período. Robô %: o efeito do robô sobre o patrimônio inicial.`}>
-          <Experiments account={account} />
+          <Experiments list={experiments} />
         </Panel>
       </div>
     </Mocked.Provider>
