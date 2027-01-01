@@ -1,27 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useReveal } from '../../lib/fx';
 import { ApiError, Experiment, frameFor, Funds, History, Level, Market, Order, result, Trade, problem, useExecution, useHistory, useMarket } from '../../lib/live';
+import { feesText, moment, num, pct, signed, span, tone } from '../../lib/format';
+import Facts from '../Facts';
 import KpiCard from '../KpiCard';
 import { Mocked } from '../MockTag';
 import Panel from '../Panel';
 import { BookSkeleton, ExecutionSkeleton, RowsSkeleton } from '../Skeleton';
 import LiveChart, { ChartHandle } from './LiveChart';
 
-const num = (v: number, d = 2) => v.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
-const signed = (v: number, d = 2) => `${v > 0 ? '+' : ''}${num(v, d)}`.replace(/^-(0(,0+)?)$/, '$1');
-const pct = (v: number, d = 2) => `${signed(v, d)}%`;
-const tone = (v: number) => (Math.abs(v) < 0.005 ? 'flat' : v > 0 ? 'up' : 'down');
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR');
-const day = (ms: number) => new Date(ms).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 /** The time, with the date when it was not today. */
 const when = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? clock(ms) : `${new Date(ms).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${clock(ms)}`);
-const span = (ms: number) => {
-  const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}min`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}min`;
-  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
-};
 const SIDE = { buy: 'Compra', sell: 'Venda' };
 const held = (f: Funds) => f.free + f.used;
 
@@ -231,17 +221,6 @@ const Events: React.FC<{ orders: History<Order>; trades: History<Trade>; since: 
 };
 
 /* ---------- summaries ---------- */
-const Facts: React.FC<{ rows: [string, React.ReactNode][] }> = ({ rows }) => (
-  <dl className="facts">
-    {rows.map(([k, v]) => (
-      <div key={k}>
-        <dt>{k}</dt>
-        <dd>{v}</dd>
-      </div>
-    ))}
-  </dl>
-);
-
 const Balance: React.FC<{ name: string; funds: Funds; digits: number }> = ({ name, funds, digits }) => {
   const total = held(funds);
   const share = total ? (funds.used / total) * 100 : 0;
@@ -271,7 +250,6 @@ const averages = ({ buy, sell }: Experiment['totals']) => {
 const Session: React.FC<{ e: Experiment; now: number }> = ({ e, now }) => {
   const t = e.totals;
   const { avgBuy, avgSell, captured } = averages(t);
-  const fees = Object.entries(t.fees).map(([asset, v]) => `${num(v, v < 1 ? 6 : 2)} ${asset}`);
   return (
     <Facts
       rows={[
@@ -283,7 +261,7 @@ const Session: React.FC<{ e: Experiment; now: number }> = ({ e, now }) => {
         ['Ordens criadas', t.created],
         ['Executadas / canceladas', `${t.completed} / ${t.cancelled}`],
         ['Maker / taker', `${t.maker} / ${t.taker}`],
-        ['Taxas', fees.join(', ') || '-'],
+        ['Taxas', feesText(t.fees) || '-'],
         ['Última execução', t.lastFillAt ? `há ${span(now - t.lastFillAt)}` : '-'],
       ]}
     />
@@ -321,7 +299,7 @@ const Past: React.FC<{ list: Experiment[]; quote: string }> = ({ list, quote }) 
       return (
         <tr key={e.number}>
           <td>{e.number}</td>
-          <td>{day(e.startedAt)}</td>
+          <td>{moment(e.startedAt)}</td>
           <td>{e.endedAt ? span(e.endedAt - e.startedAt) : '-'}</td>
           <td>{value(r?.total)}</td>
           <td>{value(r?.market)}</td>
@@ -430,7 +408,7 @@ const ExecutionView: React.FC = () => {
           <p>
             <b>Experimento {e.number}</b>
             <span>
-              há {span(now - e.startedAt)}, desde {day(e.startedAt)}
+              há {span(now - e.startedAt)}, desde {moment(e.startedAt)}
             </span>
           </p>
           <button type="button" className="btn" onClick={() => setAsking(true)}>

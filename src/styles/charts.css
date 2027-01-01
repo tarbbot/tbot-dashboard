@@ -131,3 +131,13 @@
   .chart-box { height: 250px; }
   .chart-box.tall { height: 320px; min-height: 0; }
 }
+
+/* gains and losses by hour or weekday */
+.cols.signed { touch-action: pan-y; }
+.cols.signed:focus { outline: none; }
+.cols.signed:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; }
+.cols.signed .col-bar { left: 50%; width: min(24px, calc(100% - 2px)); margin: 0; transform: translateX(-50%); background: var(--up); border-radius: 3px 3px 0 0; }
+.cols.signed .col-bar.loss { background: var(--down); border-radius: 0 0 3px 3px; }
+.cols.signed .cols-x span { min-width: 0; white-space: nowrap; }
+.cols.signed .tip.after { left: calc(50% + 16px); }
+.cols.signed .tip.before { right: calc(50% + 16px); }

@@ -5,7 +5,8 @@ import { useOutsideClose } from '../hooks/useOutsideClose';
 import { IconBell, IconChevron, IconLogout, IconMessage, IconSearch, IconSettings, IconUser } from './icons';
 
 interface Props {
-  tools: boolean; // the search and the period belong to the dashboard
+  searchable: boolean; // the search belongs to the dashboard, the period also to the analytics
+  periods: boolean;
   source: string; // where its figures come from
   search: string;
   onSearch: (v: string) => void;
@@ -24,7 +25,7 @@ const readUser = (): string => {
   }
 };
 
-const Topbar: React.FC<Props> = ({ tools, source, search, onSearch, period, onPeriod, onMenu }) => {
+const Topbar: React.FC<Props> = ({ searchable, periods, source, search, onSearch, period, onPeriod, onMenu }) => {
   const [user] = useState(readUser);
   const [panel, setPanel] = useState<null | 'notif' | 'msg' | 'user'>(null);
   const [sIdx, setSIdx] = useState(0);
@@ -51,61 +52,62 @@ const Topbar: React.FC<Props> = ({ tools, source, search, onSearch, period, onPe
         <i />
       </button>
 
-      {tools && (
+      {searchable && (
+        <div className="search" ref={searchRef} role="search">
+          <IconSearch className="search-ico" />
+          <input
+            type="text"
+            name="q"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Pesquisar componentes…"
+            aria-label="Pesquisar componentes"
+            value={search}
+            onChange={(e) => onSearch(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onKeyDown={(e) => {
+              if (!suggestions.length) return;
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setSIdx((i) => (i + 1) % suggestions.length);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setSIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
+              } else if (e.key === 'Enter') {
+                onSearch(suggestions[sIdx].name);
+                setFocused(false);
+              }
+            }}
+          />
+          {search && (
+            <button type="button" className="search-clear" onClick={() => onSearch('')} aria-label="Limpar pesquisa">
+              ×
+            </button>
+          )}
+          {focused && suggestions.length > 0 && (
+            <ul className="nav-pop suggest" role="listbox">
+              {suggestions.map((s, i) => (
+                <li key={s.id} role="option" aria-selected={i === sIdx}>
+                  <button
+                    type="button"
+                    className={i === sIdx ? 'on' : ''}
+                    onMouseEnter={() => setSIdx(i)}
+                    onClick={() => {
+                      onSearch(s.name);
+                      setFocused(false);
+                    }}
+                  >
+                    <b>{s.name}</b>
+                    <span>{s.keywords.join(', ')}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {periods && (
         <>
-          <div className="search" ref={searchRef} role="search">
-            <IconSearch className="search-ico" />
-            <input
-              type="text"
-              name="q"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="Pesquisar componentes…"
-              aria-label="Pesquisar componentes"
-              value={search}
-              onChange={(e) => onSearch(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onKeyDown={(e) => {
-                if (!suggestions.length) return;
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  setSIdx((i) => (i + 1) % suggestions.length);
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  setSIdx((i) => (i - 1 + suggestions.length) % suggestions.length);
-                } else if (e.key === 'Enter') {
-                  onSearch(suggestions[sIdx].name);
-                  setFocused(false);
-                }
-              }}
-            />
-            {search && (
-              <button type="button" className="search-clear" onClick={() => onSearch('')} aria-label="Limpar pesquisa">
-                ×
-              </button>
-            )}
-            {focused && suggestions.length > 0 && (
-              <ul className="nav-pop suggest" role="listbox">
-                {suggestions.map((s, i) => (
-                  <li key={s.id} role="option" aria-selected={i === sIdx}>
-                    <button
-                      type="button"
-                      className={i === sIdx ? 'on' : ''}
-                      onMouseEnter={() => setSIdx(i)}
-                      onClick={() => {
-                        onSearch(s.name);
-                        setFocused(false);
-                      }}
-                    >
-                      <b>{s.name}</b>
-                      <span>{s.keywords.join(', ')}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
           <div className="seg" role="group" aria-label="Período">
             {PERIODS.map((p) => (
               <button key={p} type="button" className={p === period ? 'on' : ''} aria-pressed={p === period} onClick={() => onPeriod(p)}>

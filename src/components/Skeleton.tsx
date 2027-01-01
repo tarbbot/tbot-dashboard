@@ -127,6 +127,41 @@ export const DashboardSkeleton: React.FC = () => (
   </Loading>
 );
 
+export const AnalyticsSkeleton: React.FC = () => (
+  <Loading>
+    <Cards n={4} />
+    <div className="grid-main">
+      <Panel title="Com o robô e sem operar">
+        <Chart tall />
+      </Panel>
+      <Panel title="Como o robô operou">
+        <Lines n={9} />
+      </Panel>
+    </div>
+    <Panel title="Queda desde o pico">
+      <Chart />
+    </Panel>
+    <div className="grid-half">
+      <Panel title="Lucro realizado por hora">
+        <Chart bars />
+      </Panel>
+      <Panel title="Lucro realizado por dia da semana">
+        <Chart bars />
+      </Panel>
+    </div>
+  </Loading>
+);
+
+export const ReportsSkeleton: React.FC = () => (
+  <Loading>
+    <Bone w="min(100%, 520px)" h={42} />
+    <Cards n={4} />
+    <Panel title="Fechamento por dia">
+      <RowsSkeleton rows={14} cols={8} />
+    </Panel>
+  </Loading>
+);
+
 export const ExecutionSkeleton: React.FC = () => (
   <>
     <header className="page-head">

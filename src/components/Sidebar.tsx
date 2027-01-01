@@ -61,7 +61,7 @@ const Sidebar: React.FC<Props> = ({ active, source, onSelect, open, onClose }) =
         ))}
       </nav>
 
-      {active === 'dashboard' && (
+      {(active === 'dashboard' || active === 'analytics' || active === 'reports') && (
         <div className="side-foot">
           <span className="dot" aria-hidden="true" />
           <span>{source}</span>

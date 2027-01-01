@@ -1,0 +1,46 @@
+/* Relatórios: the choices above the statement, and the same page on paper. */
+.report-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.report-tools .seg { display: flex; }
+.report-tools .seg button { padding: 0 14px; }
+.report-tools label { display: flex; align-items: center; gap: 9px; font: 500 12px var(--mono); color: var(--mute); }
+.report-tools input { height: 42px; padding: 0 12px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 0; color: var(--ink); font: 500 13px var(--mono); }
+.report-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.statement { max-height: 620px; }
+.statement tfoot td { position: sticky; bottom: 0; background: var(--bg3); box-shadow: inset 0 1px var(--line2); }
+.live-table.statement td:first-child, .live-table.statement th:first-child { position: sticky; left: 0; background: var(--bg2); }
+.live-table.statement th:first-child { z-index: 2; }
+.live-table.statement tfoot td:first-child { z-index: 2; background: var(--bg3); }
+.print-only { display: none; }
+
+@media (max-width: 767px) {
+  .report-tools .seg, .report-actions { width: 100%; }
+  .report-tools .seg button, .report-actions .btn { flex: 1; }
+  .report-actions .btn { padding: 0 10px; }
+  .report-tools label { flex: 1 1 100%; justify-content: space-between; }
+  .report-tools input { flex: 0 1 220px; }
+}
+
+/* The selectors are heavier than the ones on screen, whose files may come after this one. */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  html:root { color-scheme: light; --bg: #fff; --bg2: #fff; --bg3: #f2f3f4; --glass: #fff; --line: #d9dde0; --line2: #b9c0c5; --ink: #111; --ink2: #333; --mute: #59626a; --up: #08764a; --down: #b3202d; }
+  html body { background: #fff; color: var(--ink); }
+  .app .sidebar, .app .topbar, .app .particles, .app .report-tools, .app .skip-link, .app .mock-notice button { display: none; }
+  .app .content { max-width: none; padding: 0; }
+  .app .page-head { margin-bottom: 12px; }
+  .app .page-head h1 { font-size: 26px; }
+  .app .print-only { display: block; font: 500 11px var(--mono); color: var(--ink2); }
+  .app .rv { opacity: 1; transform: none; }
+  .report .strip { flex-wrap: nowrap; }
+  .view.report .strip:not(.small) .kpi { flex-basis: 0; padding: 10px 12px; border-top: 0; }
+  .view.report .strip:not(.small) .kpi + .kpi { border-left: 1px solid var(--line); }
+  .report .kpi .kpi-value { margin-top: 6px; font-size: 18px; }
+  .report .kpi .kpi-sub { margin-top: 6px; font-size: 10px; }
+  .report .panel { display: block; }
+  .report .live-table.statement { max-height: none; margin: 0; overflow: visible; }
+  .report .statement table { font-size: 9px; }
+  .view.report .live-table.statement table tr > * { position: static; padding: 4px 6px 4px 0; box-shadow: none; border-bottom: 1px solid var(--line); }
+  .report .statement table th { white-space: normal; }
+  .report .statement tr { break-inside: avoid; }
+  .report .statement tfoot { display: table-row-group; } /* the total once, at the end, not on every page */
+}
