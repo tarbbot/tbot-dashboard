@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import ProfileView from './components/account/ProfileView';
 import SettingsView from './components/account/SettingsView';
 import AnalyticsView from './components/analytics/AnalyticsView';
+import BotsView from './components/bots/BotsView';
 import DashboardView from './components/DashboardView';
 import Particles from './components/Particles';
 import { AnalyticsSkeleton, DashboardSkeleton, ExecutionSkeleton, PortfolioSkeleton, ReportsSkeleton } from './components/Skeleton';
@@ -38,6 +39,7 @@ const EYEBROW: Partial<Record<ModuleId, (period: string) => string>> = {
   analytics: (period) => `Desempenho do robô · ${period}`,
   reports: () => 'Fechamentos da conta',
   portfolio: (period) => `O que a conta tem · ${period}`,
+  bots: () => 'Robôs rodando na AWS',
   markets: () => 'Mercado real da Binance',
   profile: () => 'Seu acesso',
   settings: () => 'Como o dashboard aparece para você',
@@ -123,6 +125,8 @@ const PortfolioDashboard: React.FC = () => {
                 ) : (
                   <ReportsSkeleton title="Usuários" />
                 )
+              ) : module === 'bots' ? (
+                <BotsView />
               ) : module === 'markets' ? (
                 <Suspense fallback={<PortfolioSkeleton />}>
                   <MarketsView account={account} />

@@ -19,7 +19,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "test:gate": "node --test scripts/gate.test.mjs scripts/live.test.mjs",
+    "test:gate": "node --test scripts/gate.test.mjs scripts/live.test.mjs scripts/bots.test.mjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {
