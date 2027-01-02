@@ -1,12 +1,13 @@
 import React from 'react';
 import ZMark from './ZMark';
-import { IconAnalytics, IconClose, IconDashboard, IconLive, IconMarkets, IconPortfolio, IconReports, IconSettings, IconUser, IconUsers } from './icons';
+import { IconAnalytics, IconBots, IconClose, IconDashboard, IconLive, IconMarkets, IconPortfolio, IconReports, IconSettings, IconUser, IconUsers } from './icons';
 
-export type ModuleId = 'dashboard' | 'execution' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'users' | 'profile' | 'settings';
+export type ModuleId = 'dashboard' | 'execution' | 'bots' | 'portfolio' | 'analytics' | 'markets' | 'reports' | 'users' | 'profile' | 'settings';
 
 export const MODULES: { id: ModuleId; label: string; Icon: React.FC<{ size?: number }>; admin?: boolean; aside?: boolean }[] = [
   { id: 'dashboard', label: 'Dashboard', Icon: IconDashboard },
   { id: 'execution', label: 'Execução', Icon: IconLive },
+  { id: 'bots', label: 'Bots', Icon: IconBots },
   { id: 'portfolio', label: 'Portfolio', Icon: IconPortfolio },
   { id: 'analytics', label: 'Analytics', Icon: IconAnalytics },
   { id: 'markets', label: 'Mercados', Icon: IconMarkets },

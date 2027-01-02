@@ -259,3 +259,12 @@ A página **Execução** mostra o que o robô está fazendo na Binance, como o `
 - O setor de cada moeda vem de uma lista nossa (`src/data/sectors.ts`), porque a Binance não informa.
 - Ordens, saldos e execuções chegam por WebSocket, direto da Binance para o navegador. A API só assina o pedido (`GET /stream`), que vence em 10 segundos e não serve para operar. Se o WebSocket falhar, as páginas consultam a API a cada 5 segundos (30 no Dashboard) e voltam a ele sozinhas (`src/lib/follow.ts`).
 - Local: `npm run local:demo` em `serverless-live-execution-api` e `npm start` aqui (`src/setupProxy.js` liga os dois).
+
+## Bots
+
+A página **Bots** cria, lista, para e exclui os robôs que rodam na AWS, para membros e admins. Ela é outro projeto, o `tbot-management-ui`, com site e deploys próprios no Netlify, e abre dentro do dashboard (`src/components/bots/BotsView.tsx`) com o mesmo menu e o mesmo login.
+
+- O arquivo da página vem de `/bots-app/app.js`, que o Netlify busca no site do `tbot-management-ui` (`netlify.toml`) depois que `gate.js` confere a sessão.
+- As chamadas passam por `/api/bots` (`netlify/functions/bots.mjs`), que repassa para `serverless-tbot-management-api`, no repositório `tbot-lambda-collection`. Essa API só aceita tokens do próprio grupo de usuários do Cognito, e o dashboard entra nele com uma conta de serviço.
+- Variáveis no Netlify, escopo Functions: `BOTS_API_URL`, `BOTS_COGNITO_POOL`, `BOTS_COGNITO_CLIENT`, `BOTS_API_USER` e `BOTS_API_PASSWORD`. Sem elas, a página avisa que a gestão de bots não está conectada. Se o Cognito for recriado, elas mudam.
+- As chaves de corretora e de banco de cada bot não voltam para o navegador. Quem criou, parou ou excluiu um bot fica no log da função.

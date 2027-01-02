@@ -2,6 +2,13 @@
   command = "npm run build"
   publish = "build"
 
+# The Bots page is another project (tbot-management-ui). Its file comes through here, after gate.js has checked who asks.
+[[redirects]]
+  from = "/bots-app/*"
+  to = "https://tbot-management-ui.netlify.app/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

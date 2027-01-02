@@ -39,6 +39,12 @@ export const IconLive: React.FC<P> = ({ size = 20, className }) => (
     <path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
   </svg>
 );
+export const IconBots: React.FC<P> = ({ size = 20, className }) => (
+  <svg {...base(size, className)}>
+    <rect x="4" y="8" width="16" height="12" rx="2" />
+    <path d="M12 8V4M2 13v3M22 13v3M9 13v2M15 13v2" />
+  </svg>
+);
 export const IconMarkets: React.FC<P> = ({ size = 20, className }) => (
   <svg {...base(size, className)}>
     <circle cx="12" cy="12" r="10" />

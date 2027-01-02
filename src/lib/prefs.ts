@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { PERIODS, Period } from '../data/portfolio';
 
-export const HOMES = ['dashboard', 'execution', 'portfolio', 'analytics', 'markets', 'reports'] as const;
+export const HOMES = ['dashboard', 'execution', 'bots', 'portfolio', 'analytics', 'markets', 'reports'] as const;
 export const ZONES: [id: string, name: string][] = [
   ['', 'O do aparelho'],
   ['America/Sao_Paulo', 'Brasília'],

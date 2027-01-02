@@ -9,7 +9,7 @@ const ASK: Record<Exclude<Action, 'create'>, { name: string; text: string; do: s
   reset: { name: 'Gerar nova senha', text: 'A senha atual deixa de valer e as sessões abertas são encerradas. Você recebe uma senha aleatória para entregar, e no próximo login a pessoa escolhe outra.', do: 'Gerar senha' },
   signout: { name: 'Encerrar sessões', text: 'A pessoa sai do dashboard em até um minuto e precisa entrar de novo. A senha continua a mesma.', do: 'Encerrar' },
   promote: { name: 'Tornar admin', text: 'A pessoa passa a gerenciar usuários, inclusive você, e a abrir novos experimentos.', do: 'Tornar admin' },
-  demote: { name: 'Tornar membro', text: 'A pessoa deixa de gerenciar usuários e de abrir novos experimentos. Continua vendo o resto.', do: 'Tornar membro' },
+  demote: { name: 'Tornar membro', text: 'A pessoa deixa de gerenciar usuários e de abrir novos experimentos. Continua vendo o resto e gerenciando bots.', do: 'Tornar membro' },
   disable: { name: 'Desativar', text: 'A pessoa sai do dashboard em até um minuto e não consegue entrar até você ativar de novo.', do: 'Desativar', harsh: true },
   enable: { name: 'Ativar', text: 'A pessoa volta a entrar com a senha que já tinha.', do: 'Ativar' },
   remove: { name: 'Remover', text: 'A pessoa perde o acesso e sai da lista. O histórico fica guardado, e dá para restaurar depois.', do: 'Remover', harsh: true },

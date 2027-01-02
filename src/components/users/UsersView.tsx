@@ -62,7 +62,7 @@ const Invite: React.FC<{ act: (action: Action, user: string, role?: Person['role
           <label>
             Perfil
             <select value={role} onChange={(e) => setRole(e.target.value as Person['role'])}>
-              <option value="member">Membro: vê o dashboard</option>
+              <option value="member">Membro: vê o dashboard e gerencia bots</option>
               <option value="admin">Admin: também gerencia usuários e experimentos</option>
             </select>
           </label>
