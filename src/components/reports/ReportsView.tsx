@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Account } from '../../lib/account';
-import { Closing, closings, Told, toCsv } from '../../lib/analytics';
+import { Closing, closings, losses, Told, toCsv } from '../../lib/analytics';
 import { useExperiments } from '../../lib/experiments';
 import { feesText, formatWhole, moment, num, pct, signed, told as inZone, tone } from '../../lib/format';
+import { useReveal } from '../../lib/fx';
 import { Mocked } from '../MockTag';
+import CauseLanes from '../charts/CauseLanes';
 import KpiCard from '../KpiCard';
 import Panel from '../Panel';
 import { RowsSkeleton } from '../Skeleton';
@@ -29,7 +31,7 @@ const full = (date: string) => date.split('-').reverse().join('/');
 const monthName = (key: string) => new Date(`${key}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 const stamp = (ms: number) => inZone(ms, undefined, 'sv-SE'); // 2026-12-31 18:00:00, which spreadsheets read as a date
 
-const closingColumns = (by: By, today: string): Column<Closing>[] => [
+const closingColumns = (by: By, today: string, base: string): Column<Closing>[] => [
   {
     head: by === 'day' ? 'Data' : 'Mês',
     raw: (r) => r.key,
@@ -38,6 +40,10 @@ const closingColumns = (by: By, today: string): Column<Closing>[] => [
   { head: 'Patrimônio final', raw: (r) => r.close, text: num },
   { head: 'Variação', raw: (r) => r.change, text: signed, toned: true },
   { head: 'Variação %', raw: (r) => r.percent, text: pct, toned: true },
+  { head: `Preço do ${base}`, raw: (r) => r.price, text: num },
+  { head: `${base} %`, raw: (r) => r.move, text: pct, toned: true },
+  { head: `Efeito do ${base}`, raw: (r) => r.market, text: signed, toned: true },
+  { head: 'Efeito do robô', raw: (r) => r.bot, text: signed, toned: true },
   { head: 'Lucro realizado', raw: (r) => r.realized, text: signed, toned: true },
   { head: 'Compras', raw: (r) => r.buy, text: num },
   { head: 'Vendas', raw: (r) => r.sell, text: num },
@@ -47,7 +53,8 @@ const closingColumns = (by: By, today: string): Column<Closing>[] => [
   { head: 'Taxas', raw: (r) => feesText(r.fees) || null },
 ];
 
-const experimentColumns: Column<Told>[] = [
+const endPrice = (r: Told, now: number) => (r.status === 'active' ? now : r.final ? r.final.price : null);
+const experimentColumns = (base: string, now: number): Column<Told>[] => [
   { head: 'Experimento', raw: (r) => r.number },
   { head: 'Início', raw: (r) => stamp(r.startedAt), show: (r) => moment(r.startedAt) },
   { head: 'Fim', raw: (r) => (r.endedAt ? stamp(r.endedAt) : 'Em andamento'), show: (r) => (r.endedAt ? moment(r.endedAt) : 'Em andamento') },
@@ -55,7 +62,18 @@ const experimentColumns: Column<Told>[] = [
   { head: 'Patrimônio final', raw: (r) => r.result && r.result.value, text: num },
   { head: 'Resultado', raw: (r) => r.result && r.result.total, text: signed, toned: true },
   { head: 'Resultado %', raw: (r) => r.result && r.result.percent, text: pct, toned: true },
-  { head: 'Efeito do mercado', raw: (r) => r.result && r.result.market, text: signed, toned: true },
+  { head: `${base} no início`, raw: (r) => r.initial.price, text: num },
+  { head: `${base} no fim`, raw: (r) => endPrice(r, now), text: num },
+  {
+    head: `${base} %`,
+    raw: (r) => {
+      const end = endPrice(r, now);
+      return end === null ? null : (end / r.initial.price - 1) * 100;
+    },
+    text: pct,
+    toned: true,
+  },
+  { head: `Efeito do ${base}`, raw: (r) => r.result && r.result.market, text: signed, toned: true },
   { head: 'Efeito do robô', raw: (r) => r.result && r.result.bot, text: signed, toned: true },
   { head: 'Compras', raw: (r) => r.totals.buy.cost, text: num },
   { head: 'Vendas', raw: (r) => r.totals.sell.cost, text: num },
@@ -112,6 +130,7 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
   const [by, setBy] = useState<By>('day');
   const [picked, setPicked] = useState({ from: '', to: '' });
   const experiments = useExperiments(account);
+  const root = useRef<HTMLDivElement>(null);
 
   const { days, base, quote } = account;
   const first = days[Math.min(1, days.length - 1)].date;
@@ -121,21 +140,26 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
   const byExperiment = by === 'experiment';
 
   const { rows, whole } = closings(days, by === 'month' ? 'month' : 'day', from, to);
-  const columns = closingColumns(by, today);
+  useReveal(root, !byExperiment && !!whole); // the chart comes and goes
+  const columns = closingColumns(by, today, base);
+  const ofExperiments = experimentColumns(base, account.price);
+  const { lost, byPrice } = losses(rows);
+  const unit = by === 'day' ? 'dias' : 'meses';
+  const value = (v: number) => <span className={tone(v)}>{signed(v)}</span>;
   const list = experiments.rows;
   const empty = byExperiment ? !list?.length : !rows.length;
 
   const save = () => {
     const table = <T,>(cols: Column<T>[], lines: T[]) => toCsv([cols.map((c) => c.head), ...lines.map((r) => cols.map((c) => c.raw(r) ?? ''))]);
     const pair = `${base}${quote}`.toLowerCase();
-    if (byExperiment) download(`znit-${pair}-experimentos-${today}.csv`, table(experimentColumns, list || []));
+    if (byExperiment) download(`znit-${pair}-experimentos-${today}.csv`, table(ofExperiments, list || []));
     else download(`znit-${pair}-por-${by === 'day' ? 'dia' : 'mes'}-${whole!.from}-a-${whole!.to}.csv`, table(columns, rows));
   };
 
   const title = `Fechamento por ${BY.find(([id]) => id === by)![1].toLowerCase()}`;
   return (
     <Mocked.Provider value={account.demo}>
-      <div className="view live report">
+      <div className="view live report" ref={root}>
         <p className="print-only">
           {source}, {base}/{quote}. {byExperiment || !whole ? '' : `De ${full(whole.from)} a ${full(whole.to)}. `}Gerado em {inZone(account.at)}.
         </p>
@@ -178,11 +202,30 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
           </div>
         )}
 
+        {!byExperiment && whole && (
+          <Panel
+            title="O que mudou o patrimônio"
+            note={`Efeito do ${base}: o que a mudança de preço faria com o saldo parado. Efeito do robô: o resto. Cada coluna parte do saldo do fechamento anterior, e o período inteiro parte do saldo do início dele; por isso o total não é a soma das colunas. Cada faixa tem a sua escala.`}
+          >
+            <p className="cause-says">
+              O {base} foi a {num(whole.price)} ({pct(whole.move)}). Da variação de {value(whole.change)} {quote}, {value(whole.market)} vieram do preço do {base} e {value(whole.bot)} do robô.{' '}
+              {lost > 0 && rows.length > 1 && `O patrimônio caiu em ${lost} de ${rows.length} ${unit}, e o preço do ${base} pesou mais que o robô em ${byPrice} de ${lost} ${lost === 1 ? 'queda' : 'quedas'}.`}
+            </p>
+            <CauseLanes
+              title="O que mudou o patrimônio"
+              base={base}
+              quote={quote}
+              data={rows.slice().reverse().map((r) => ({ ...r, name: by === 'day' ? full(r.key).slice(0, 5) : `${r.key.slice(5)}/${r.key.slice(2, 4)}`, title: by === 'day' ? full(r.key) : monthName(r.key) }))}
+            />
+          </Panel>
+        )}
+
         <Panel
+          index={1}
           title={title}
           note={
             byExperiment
-              ? `Valores em ${quote}. Efeito do robô: a diferença para o mesmo saldo parado.`
+              ? `Valores em ${quote}. Efeito do ${base}: o que a mudança de preço faria com o saldo inicial parado. Efeito do robô: o resto.`
               : `Valores em ${quote}, só do par ${base}/${quote}, com o dia virando à meia-noite de Brasília. A variação inclui a mudança de preço do ${base}; o lucro realizado é o das vendas sobre o custo médio. Depósitos e saques não aparecem separados.`
           }
         >
@@ -199,7 +242,7 @@ const ReportsView: React.FC<{ account: Account; source: string }> = ({ account, 
               </button>
             </p>
           ) : list ? (
-            <Statement label={title} columns={experimentColumns} rows={list} />
+            <Statement label={title} columns={ofExperiments} rows={list} />
           ) : (
             <RowsSkeleton rows={2} cols={8} />
           )}

@@ -1,5 +1,5 @@
 import { Day } from './account';
-import { analyse, closings, effectivePrice, experimentPrice, told, toCsv } from './analytics';
+import { analyse, closings, effectivePrice, experimentPrice, losses, told, toCsv } from './analytics';
 import { Experiment } from './live';
 
 const day = (date: string, more: Partial<Day>): Day => ({ date, close: 100, value: 1000, base: 5, realized: 0, buy: 0, sell: 0, wins: 0, sells: 0, fills: 0, maker: 0, fees: {}, ...more });
@@ -85,4 +85,18 @@ test('an experiment is counted from its day in Brasilia to its end', () => {
   const over = experimentPrice({ ...e, endedAt: Date.UTC(2027, 0, 1, 15), final: { base: 5, quote: 510, price: 95 } }, days)!;
   expect(over.map((x) => x.date)).toEqual([null, '2026-12-31', '2027-01-01']);
   expect(over[2]).toMatchObject({ price: 95, gain: 10, effective: 98 });
+});
+
+test('a closing says how much came from the price and how much from the bot', () => {
+  const list = [
+    day('2027-01-01', { base: 2, close: 100, value: 300 }),
+    day('2027-01-02', { base: 1, close: 90, value: 285 }), // the price took 20 and the bot made 5
+    day('2027-01-03', { base: 1, close: 91, value: 280 }), // the price gave 1 and the bot lost 6
+  ];
+  const { rows, whole } = closings(list, 'day', '2027-01-01', '2027-01-03');
+  expect(rows.map((r) => [r.price, r.market, r.bot])).toEqual([[91, 1, -6], [90, -20, 5]]);
+  rows.forEach((r) => expect(r.market + r.bot).toBeCloseTo(r.change));
+  expect(whole).toMatchObject({ market: -18, bot: -2, change: -20 }); // from the start, as in Analytics
+  expect(whole!.bot).toBe(analyse(list, 30).bot);
+  expect(losses(rows)).toEqual({ lost: 2, byPrice: 1 });
 });
